@@ -105,6 +105,65 @@ const iiFonti = ()=> `SELECT LeadSource s,COUNT(Id) t FROM Lead WHERE CALENDAR_Y
 const II_STATI = ['Nuovo', 'Attivo - Working'];
 const iiStati = ()=> `SELECT ${CM} m,Status s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY ${CM},Status`;
 
+/* ---------- Incassi Intelligenti: lead gen contro awareness ----------
+   Le campagne di Incassi Intelligenti sono di due famiglie: quelle che portano a una landing
+   e chiedono i dati subito (lead gen) e quelle che regalano l'ebook in cambio del contatto
+   (awareness). Si riconoscono dal nome: l'ebook e' un PDF e nel nome della campagna awareness
+   c'e' scritto - "TOFU - Conversioni - Demand Gen - PDF Incassi Intelligenti - ABO - Interessi";
+   la lead gen dice invece "Conversioni / Landing".
+   Il nome NON sta sempre nello stesso campo: nella campagna awareness e' in utm_campaign__c,
+   in quella lead gen in utm_medium__c (il tracciamento li ha invertiti). Si guardano percio'
+   tutti e cinque i campi insieme, come fa gia' il filtro di Incassi Intelligenti: cosi' la
+   regola regge anche se l'inversione viene corretta.
+   L'ordine conta: prima l'ebook, perche' e' il segno distintivo, poi la lead gen. Quello che
+   non e' ne' l'uno ne' l'altro finisce in "Altro" e si vede: oggi ci sta il contatto arrivato
+   dal link di una mail ActiveCampaign, che non e' una campagna pubblicitaria e non va contato
+   come lead gen. Un nome nuovo che nessuna delle due regole riconosce va li' dentro - visibile,
+   da classificare - invece di essere messo in silenzio nella colonna sbagliata. */
+const II_CAMP_CAMPI = ['LeadSource','utm_source__c','utm_medium__c','utm_campaign__c','utm_content__c'];
+const II_AWARE   = /\bpdf\b|e-?book|lead\s*magnet/i;
+const II_LEADGEN = /landing|lead\s*gen|leadgen|lead\s*ads|leadads|instant\s*form|lead\s*form|modul[oi]/i;
+const II_TIPI = [
+  { k:'leadgen', t:'Campagne lead gen' },
+  { k:'aware',   t:'Campagne awareness' },
+  { k:'altro',   t:'Altro' }
+];
+const iiTipoCamp = (r)=>{
+  const testo = II_CAMP_CAMPI.map((_f,k)=>String(r['c'+k]||'')).join(' | ');
+  if (II_AWARE.test(testo))   return 'aware';
+  if (II_LEADGEN.test(testo)) return 'leadgen';
+  return 'altro';
+};
+/* Le stesse voci del funnel, ma raggruppate anche per i cinque campi della campagna. Le righe
+   che tornano sono una manciata (le campagne sono tre), quindi si classifica qui invece di
+   chiedere a Salesforce una query per famiglia. */
+const iiGrpCamp = (i)=>{
+  const lead = VW[i].o==='Lead';
+  const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
+  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
+  const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
+  return `SELECT ${g} m,${campi},COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${II_W} GROUP BY ${g},${II_CAMP_CAMPI.join(',')}`;
+};
+const iiGrpStatoCamp = ()=>{
+  const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
+  return `SELECT ${CM} m,Status s,${campi},COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY ${CM},Status,${II_CAMP_CAMPI.join(',')}`;
+};
+/* Da righe (mese, campi campagna, conteggio) a tre serie da dodici mesi, una per famiglia.
+   I mesi futuri restano null, i mesi gia' passati senza righe vanno a zero: la differenza fra
+   "non e' ancora successo" e "nessuno". */
+function iiPerTipo(recs, curM, filtro){
+  const out = {};
+  II_TIPI.forEach(x => { out[x.k] = new Array(12).fill(null); });
+  (recs||[]).forEach(r => {
+    if (filtro && !filtro(r)) return;
+    const m = +r.m; if (!(m >= 1 && m <= 12)) return;
+    const k = iiTipoCamp(r);
+    out[k][m-1] = (out[k][m-1] || 0) + (r.t == null ? 0 : +r.t);
+  });
+  II_TIPI.forEach(x => { for (let m = 1; m <= curM && m <= 12; m++) if (out[x.k][m-1] == null) out[x.k][m-1] = 0; });
+  return out;
+}
+
 /* Albero UTM: una riga per combinazione dei quattro parametri. Le voci Lead sono ancorate alla
    data di compilazione, quelle Opportunity alla CloseDate, come in tutte le altre viste. */
 const UTM_LIV = ['LeadSource','utm_source__c','utm_medium__c','utm_campaign__c','utm_content__c'];
@@ -327,7 +386,28 @@ export default async function handler(req, res){
       // a che sorgenti corrisponde il filtro: serve a vedere se prende le cose giuste
       let fonti=[];
       try{ fonti = (await soql(ctx, iiFonti())).map(r=>({ s:r.s||'(sorgente non indicata)', t:+(r.t||0) })); }catch(_e){ fonti=[]; }
-      res.status(200).json({ year:YEAR, curMonth:curM, snapshot:today, voci, fonti });
+
+      /* Le stesse voci spaccate per famiglia di campagna: alimenta la vista Campagne, che e'
+         separata dalla dashboard proprio per non appesantire questa con altre righe. Se una
+         query non va, quella voce resta senza split invece di far fallire tutto: la vista
+         mostra un trattino e si capisce dove manca. */
+      const campagne=[];
+      try{
+        const perStatoCamp = await soql(ctx, iiGrpStatoCamp());
+        for(const v of II_VOCI){
+          const recs = await soql(ctx, iiGrpCamp(v.i));
+          campagne.push({ v:v.v, tipi: iiPerTipo(recs, curM) });
+          if(v.i===0){
+            for(const st of II_STATI){
+              campagne.push({ v:'di cui '+st, sub:true,
+                tipi: iiPerTipo(perStatoCamp, curM, (r)=>r.s===st) });
+            }
+          }
+        }
+      }catch(_e){ /* la vista Campagne si arrangia: senza dati disegna i trattini */ }
+
+      res.status(200).json({ year:YEAR, curMonth:curM, snapshot:today, voci, fonti,
+                             campTipi:II_TIPI, campagne });
       return;
     }
 

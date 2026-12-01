@@ -292,6 +292,7 @@
     <div class="mm-group mm-incassi">
       <span class="mm-title">Incassi</span>
       <button class="mm-item" data-view="incassi-dash">Dashboard</button>
+      <button class="mm-item" data-view="incassi-camp">Campagne</button>
       <button class="mm-item" data-view="incassi-tax">Tassonomia Incassi</button>
     </div>
   </nav>
@@ -946,6 +947,26 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
     </div>
   </div>
 
+  <!-- ============ INCASSI : CAMPAGNE (lead gen vs awareness) ============ -->
+  <div id="view-incassi-camp" class="view" style="display:none">
+    <div id="incCampStato" style="font-size:13px;font-weight:560;margin:0 2px 16px;min-height:18px;color:var(--muted)"></div>
+    <div class="card">
+      <div class="card-h" style="flex-wrap:wrap;gap:10px">
+        <h2>Budget vs Real &middot; per famiglia di campagna</h2>
+        <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">
+          Mesi <span id="incCampChips" style="display:inline-flex;flex-wrap:wrap;gap:4px"></span>
+        </label>
+      </div>
+      <div class="card-b scroll"><table id="incCampTable"></table></div>
+    </div>
+    <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 0">
+      Lo stesso funnel della Dashboard, con il <b>Real spaccato per famiglia di campagna</b>. Le famiglie si riconoscono dal <b>nome della campagna</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> in cambio del contatto e nel nome porta il <b>PDF</b> (&ldquo;TOFU&nbsp;-&nbsp;Conversioni&nbsp;-&nbsp;Demand&nbsp;Gen&nbsp;-&nbsp;<b>PDF</b>&nbsp;Incassi&nbsp;Intelligenti&hellip;&rdquo;), la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni&nbsp;/&nbsp;<b>Landing</b>&hellip;&rdquo;). Il nome non sta sempre nello stesso campo &mdash; sulla campagna awareness &egrave; in <code>utm_campaign</code>, sulla lead gen in <code>utm_medium</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si guardano tutti e cinque i campi insieme. &middot;
+      <b>Altro</b> non &egrave; un avanzo da ignorare: ci finisce quello che non &egrave; n&eacute; l&rsquo;una n&eacute; l&rsquo;altra, oggi il contatto arrivato dal <b>link di una mail ActiveCampaign</b>, che non &egrave; una campagna pubblicitaria. Se un giorno una colonna Altro si gonfia, vuol dire che c&rsquo;&egrave; una campagna con un nome che le due regole non riconoscono: va letta e, se serve, la regola va allargata. &middot;
+      Il <b>Budget</b> &egrave; lo stesso della Dashboard (non esiste ancora un forecast, si scrive a mano e resta su questo browser) e si modifica <b>selezionando un mese solo</b>; con pi&ugrave; mesi selezionati mostra la somma, in sola lettura. Le righe <b>di cui</b> non hanno budget. &middot;
+      Le due righe <b>di cui Nuovo</b> e <b>di cui Attivo&nbsp;&ndash;&nbsp;Working</b> sono lo <b>stato di adesso</b>: calano da sole man mano che i lead vengono lavorati.
+    </p>
+  </div>
+
   <!-- ============ TASSONOMIA INCASSI ============ -->
   <div id="view-incassi-tax" class="view" style="display:none">
     <div class="card" style="margin-bottom:18px">
@@ -960,6 +981,7 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
         <tbody>
           <tr><td class="voce">Lead totali</td><td>Lead &middot; <code>Data_Compilazione_Questionario__c</code></td><td>Tutti i lead dell&rsquo;anno che passano il filtro Incassi Intelligenti. Nessuna esclusione: si contano anche quelli <b>senza</b> <code>utm_source</code>, cio&egrave; chi non arriva da un link tracciato. &Egrave; il denominatore della colonna <b>% sui lead</b>.</td></tr>
           <tr><td class="voce">di cui Nuovo<br><span class="muted" style="font-weight:400">di cui Attivo &ndash; Working</span></td><td>Lead &middot; <code>Status</code> di oggi</td><td>I Lead totali spaccati per <b>stato attuale del lead</b>: <b>Nuovo</b> = nessuno l&rsquo;ha ancora preso in mano, <b>Attivo - Working</b> = un operatore lo sta lavorando. Insieme sono la <b>coda ancora aperta</b> su quel mese. <b>Non fanno il totale</b>, ed &egrave; voluto: gli altri stati del picklist (<i>Convertito</i>, <i>Chiuso - Scartato</i>, <i>Scartato</i>, <i>Non Risponde</i>) sono esiti, non coda, e non si mostrano. Attenzione: lo stato &egrave; quello di <b>adesso</b>, non una fotografia del mese, quindi questi due numeri <b>calano da soli</b> man mano che i lead vengono lavorati; il mese di appartenenza resta per&ograve; quello della compilazione del questionario. Se la query sugli stati non risponde le celle restano a <b>trattino</b>, non a zero.</td></tr>
+          <tr><td class="voce">Campagne lead gen<br><span class="muted" style="font-weight:400">Campagne awareness</span><br><span class="muted" style="font-weight:400">Altro</span></td><td>Lead e Opportunity &middot; i 5 campi della campagna</td><td>La famiglia della campagna, nella vista <b>Campagne</b>. Si riconosce dal <b>nome</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> e nel nome porta il <b>PDF</b> (&ldquo;TOFU - Conversioni - Demand Gen - <b>PDF</b> Incassi Intelligenti - ABO - Interessi&rdquo;); la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni / <b>Landing</b>&rdquo;), e valgono anche <i>lead ads</i>, <i>lead form</i>, <i>modulo</i>. Il nome <b>non sta sempre nello stesso campo</b> &mdash; sull&rsquo;awareness &egrave; in <code>utm_campaign__c</code>, sulla lead gen in <code>utm_medium__c</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si cerca in tutti e cinque (<code>LeadSource</code> + i quattro utm), come fa il filtro di prodotto. L&rsquo;ordine &egrave; prima l&rsquo;ebook, poi la lead gen. <b>Altro</b> &egrave; quello che non &egrave; n&eacute; l&rsquo;uno n&eacute; l&rsquo;altro: oggi ci sta il contatto arrivato dal <b>link di una mail ActiveCampaign</b>, che non &egrave; una campagna pubblicitaria e non va contato come lead gen. Un nome nuovo che nessuna regola riconosce finisce l&igrave;, <b>dove si vede</b>, invece che in silenzio nella colonna sbagliata: se la colonna Altro cresce, va letta e la regola allargata.</td></tr>
           <tr><td class="voce">MQL</td><td>Opportunity &middot; <code>CloseDate</code></td><td>Opportunity nate dal lead, con <code>LeadSource != 'Reopen'</code> (le riaperture non sono contatti nuovi).</td></tr>
           <tr><td class="voce">SQL</td><td>Opportunity &middot; <code>CloseDate</code></td><td>MQL che hanno <b>un importo valorizzato</b> (anche 0,00), oppure sono in <code>StageName='Trattativa'</code>, oppure sono Chiuso-Perso con un motivo di perdita commerciale. &Egrave; il momento in cui la rete vendita ha preso in mano il contatto.</td></tr>
           <tr><td class="voce">Trattative</td><td>Opportunity &middot; <code>CloseDate</code></td><td>MQL con <b>importo valorizzato</b> (0,00 oppure maggiore di zero): c&rsquo;&egrave; una proposta sul tavolo.</td></tr>
@@ -4054,6 +4076,108 @@ var INC_PAG=[null,null,null,null,null,null,null,null,null,null,null,null];
 try{var _p=JSON.parse(localStorage.getItem("incassi_paganti")||"null");
     if(_p&&_p.length===12)INC_PAG=_p;}catch(e){}
 function incSalvaPag(){try{localStorage.setItem("incassi_paganti",JSON.stringify(INC_PAG));}catch(e){}}
+/* ---------- Incassi: vista Campagne (lead gen contro awareness) ----------
+   Vive a parte dalla Dashboard di proposito: lo stesso funnel con tre colonne in piu' per
+   ogni voce avrebbe reso illeggibile la tabella mese per mese, e questa lettura non serve
+   tutti i giorni. I dati arrivano dalla stessa chiamata (/api/dashboard?view=incassi), che
+   porta con se' il campo .campagne: aprire questa vista non fa una seconda richiesta.
+   Il budget e' lo stesso oggetto della Dashboard (INC_BUD), quindi un numero scritto di qua
+   si vede di la' e viceversa: e' lo stesso budget, non due. */
+var incCampMesi = [Math.max(0, CUR_MONTH - 1)];   // multi-selezione, indici 0-11, almeno uno
+function incCampSomma(serie) {
+  // somma sui mesi selezionati; se nessuno di quei mesi ha un valore resta null, non zero
+  var s = null;
+  incCampMesi.forEach(function (m) { var x = serie && serie[m]; if (x != null) s = (s || 0) + x; });
+  return s;
+}
+function incCampChips() {
+  var box = document.getElementById("incCampChips"); if (!box) return;
+  box.innerHTML = MESI_LUNGHI.map(function (nm, i) {
+    var on = incCampMesi.indexOf(i) >= 0;
+    var st = on ? 'background:var(--accent);color:#fff;border-color:var(--accent)'
+                : 'background:var(--surface);color:var(--ink);border-color:var(--border)';
+    var tt = nm + (i === CUR_MONTH - 1 ? " (in corso)" : i > CUR_MONTH - 1 ? " (non ancora)" : "");
+    return '<button type="button" data-m="' + i + '" aria-pressed="' + on + '" title="' + tt + '" style="font:inherit;font-size:11.5px;line-height:1;padding:5px 8px;border:1px solid;border-radius:8px;cursor:pointer;' + st + '">' + nm.slice(0, 3) + (i === CUR_MONTH - 1 ? "&middot;" : "") + '</button>';
+  }).join("");
+}
+function incCampInit() {
+  var box = document.getElementById("incCampChips"); if (!box) return;
+  box.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-m]"); if (!b) return;
+    var i = +b.getAttribute("data-m"), k = incCampMesi.indexOf(i);
+    if (k >= 0) { if (incCampMesi.length > 1) incCampMesi.splice(k, 1); }   // almeno un mese resta
+    else incCampMesi.push(i);
+    incCampMesi.sort(function (a, b2) { return a - b2; });
+    incCampChips(); renderIncassiCamp();
+  });
+  incCampChips();
+}
+function renderIncassiCamp() {
+  var el = document.getElementById("incCampTable"); if (!el) return;
+  var st = document.getElementById("incCampStato");
+  if (st) st.textContent = INC_ERR ? ("Dati non disponibili: " + INC_ERR) : ((INC && INC.snapshot) ? ("Aggiornato: " + INC.snapshot) : "Carico da Salesforce…");
+  if (st) st.style.color = INC_ERR ? "var(--bad)" : "var(--muted)";
+
+  var righe = ((INC && INC.campagne) || []).slice();
+  if (!righe.length) {
+    el.innerHTML = '<tbody><tr><td class="muted" style="padding:16px">' + (INC_ERR ? ("Nessun dato: " + esc(INC_ERR)) : (INC ? "Lo split per campagna non e’ arrivato con i dati: riapri la Dashboard per ricaricare." : "Carico…")) + '</td></tr></tbody>';
+    return;
+  }
+  var tipi = (INC && INC.campTipi) || [{ k: "leadgen", t: "Campagne lead gen" }, { k: "aware", t: "Campagne awareness" }, { k: "altro", t: "Altro" }];
+  var uno = incCampMesi.length === 1, m0 = incCampMesi[0];
+
+  /* I Lead totali del periodo scelto sono il denominatore della % sui lead, come nell'altra
+     tabella: "di 100 lead, quanti arrivano fin qui". */
+  var primo = righe[0], base = null;
+  if (primo) { var tot = 0, c = 0; tipi.forEach(function (x) { var v = incCampSomma(primo.tipi && primo.tipi[x.k]); if (v != null) { tot += v; c++; } }); base = c ? tot : null; }
+
+  var h = '<thead><tr><th class="voce">Voce funnel</th>'
+    + '<th>' + (uno ? "Budget" : "Budget (somma)") + '</th><th>Real</th>'
+    + tipi.map(function (x) { return '<th>' + esc(x.t) + '</th>'; }).join("")
+    + '<th>% sui lead</th><th>Delta N</th><th>Delta %</th></tr></thead><tbody>';
+
+  righe.forEach(function (r) {
+    var per = {}, real = null, nessuno = true;
+    tipi.forEach(function (x) {
+      var v = incCampSomma(r.tipi && r.tipi[x.k]);
+      per[x.k] = v;
+      if (v != null) { real = (real || 0) + v; nessuno = false; }
+    });
+    if (nessuno) real = null;
+    var b = r.sub ? null : (uno
+      ? ((INC_BUD[r.v] && INC_BUD[r.v][m0] != null && INC_BUD[r.v][m0] !== "") ? +INC_BUD[r.v][m0] : null)
+      : incCampSomma(INC_BUD[r.v] || []));
+    var pr = (real != null && base) ? real / base * 100 : null;
+    var dN = (real != null && b != null) ? real - b : null;
+    var dP = (real != null && b != null && b !== 0) ? (real - b) / b * 100 : null;
+    var cls = dN == null ? "" : (dN >= 0 ? "cell g" : "cell b");
+    var cel = function (v) { return '<td class="tnum">' + (v == null ? '<span class="muted">&mdash;</span>' : nf(v)) + '</td>'; };
+    /* Sulle righe "di cui" niente budget, come nella Dashboard: non si fa un forecast di
+       quanti lead resteranno da lavorare. Con piu' mesi selezionati il budget e' una somma e
+       non si tocca, altrimenti non si saprebbe su quale mese scrivere. */
+    var budCel = r.sub ? '<td class="tnum muted">&mdash;</td>'
+      : (uno ? '<td><input class="bud tnum" type="number" inputmode="numeric" placeholder="&mdash;" data-cvoce="' + esc(r.v).replace(/"/g, "") + '" value="' + (b == null ? "" : b) + '"></td>'
+             : '<td class="tnum muted" title="Somma dei mesi selezionati: per modificarla seleziona un mese solo">' + (b == null ? '<span class="muted">&mdash;</span>' : nf(b)) + '</td>');
+    h += '<tr><td class="voce"' + (r.sub ? ' style="padding-left:26px;font-weight:500;color:var(--muted)"' : '') + '>' + esc(r.v) + '</td>'
+      + budCel
+      + '<td class="tnum" style="font-weight:700">' + (real == null ? '<span class="muted">&mdash;</span>' : nf(real)) + '</td>'
+      + tipi.map(function (x) { return cel(per[x.k]); }).join("")
+      + '<td class="tnum" style="color:var(--accent)">' + (pr == null ? '<span class="muted">&mdash;</span>' : pr.toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%") + '</td>'
+      + '<td class="tnum">' + (dN == null ? '<span class="muted">&mdash;</span>' : '<span class="' + cls + '">' + (dN > 0 ? "+" : "") + nf(dN) + '</span>') + '</td>'
+      + '<td class="tnum">' + (dP == null ? '<span class="muted">&mdash;</span>' : '<span class="' + cls + '">' + pct(dP) + '</span>') + '</td></tr>';
+  });
+  el.innerHTML = h + '</tbody>';
+  el.querySelectorAll("input.bud[data-cvoce]").forEach(function (inp) {
+    inp.addEventListener("change", function () {
+      var voce = inp.getAttribute("data-cvoce");
+      if (!INC_BUD[voce]) INC_BUD[voce] = {};
+      INC_BUD[voce][m0] = (inp.value === "" ? null : +inp.value);
+      incSalvaBud(); renderIncassiCamp();
+      var di = document.querySelector('#incCampTable input.bud[data-cvoce="' + voce.replace(/"/g, "") + '"]');
+      if (di) { skipGuardOnce = true; di.focus(); }
+    });
+  });
+}
 var INC_VOCE_PAG="Pagante al 31\u00b0 giorno";
 function incStato(t,err){var el=document.getElementById("incStato"); if(!el)return;
   el.textContent=t||""; el.style.color=err?"var(--bad)":"var(--muted)";}
@@ -4064,9 +4188,9 @@ function caricaIncassi(){
     .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
       if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
     .then(function(j){INC=j; INC_ERR=""; INC_INCORSO=false;
-      incStato(j.snapshot?("Aggiornato: "+j.snapshot):""); renderIncassi();})
+      incStato(j.snapshot?("Aggiornato: "+j.snapshot):""); renderIncassi(); renderIncassiCamp();})
     .catch(function(e){INC=null; INC_ERR=String((e&&e.message)||e); INC_INCORSO=false;
-      incStato("Dati non disponibili: "+INC_ERR,true); renderIncassi();});
+      incStato("Dati non disponibili: "+INC_ERR,true); renderIncassi(); renderIncassiCamp();});
 }
 function incBud(voce,m){var r=INC_BUD[voce]; var v=r?r[m]:null;
   return (v==null||v==="")?null:+v;}
@@ -4172,6 +4296,7 @@ function ancoraCorrente(){
   if(currentView==="irec-dash")return "irec/"+(currentTab||"mom");
   if(currentView==="rf-dash")return "rf/"+(rfTab||"andamento");
   if(currentView==="incassi-dash")return "incassi";
+  if(currentView==="incassi-camp")return "incassi/campagne";
   return currentView;   // irec-tax, rf-tax, incassi-tax
 }
 var ancoraFerma=false;
@@ -4188,7 +4313,7 @@ function vaiAdAncora(h){
   ancoraFerma=true;
   try{
     if(area==="irec-tax"||area==="rf-tax"||area==="incassi-tax"){ showView(area); return true; }
-    if(area==="incassi"){ showView("incassi-dash"); return true; }
+    if(area==="incassi"){ showView(tab==="campagne"?"incassi-camp":"incassi-dash"); return true; }
     if(area==="irec"||area==="rf"){
       showView(area==="irec"?"irec-dash":"rf-dash");
       if(!tab)return true;
@@ -4206,7 +4331,7 @@ function vaiAdAncora(h){
   return false;
 }
 function showView(v){
-  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax"];
+  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-camp","incassi-tax"];
   if(views.indexOf(v)<0)v="irec-dash";
   currentView=v;
   views.forEach(function(id){var el=document.getElementById("view-"+id); if(el)el.style.display=(id===v)?"":"none";});
@@ -4222,6 +4347,9 @@ function showView(v){
   if(v==="irec-tax")renderTaxonomyIREC();
   if(v==="rf-dash")renderRFActive();
   if(v==="incassi-dash"){renderIncassi();caricaIncassi();}
+  /* La vista Campagne vive sugli stessi dati della Dashboard: se non sono ancora arrivati
+     li chiede, cosi' si puo' entrare da qui senza passare dalla Dashboard. */
+  if(v==="incassi-camp"){renderIncassiCamp();caricaIncassi();}
   updateOverlay();
   try{localStorage.setItem("irec_view",v);}catch(e){}
   scriviAncora();
@@ -4255,6 +4383,7 @@ function budgetGuardInit(){
 function initControls(){
   updBadge();
   budgetGuardInit();
+  incCampInit();   // chip dei mesi della vista Campagne di Incassi
   document.getElementById("refreshBtn").addEventListener("click",doRefreshIREConly);
   var _rfB=document.getElementById("refreshBtnRF"); if(_rfB)_rfB.addEventListener("click",doRefreshRFonly);
   var _rfBy=document.getElementById("refreshBtnRFyear"); if(_rfBy)_rfBy.addEventListener("click",doRefreshRFyear);
