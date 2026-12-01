@@ -959,6 +959,10 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
       </div>
       <div class="card-b scroll"><table id="incCampTable"></table></div>
     </div>
+    <div class="card" style="margin-top:18px">
+      <div class="card-h"><h2>Quali campagne ci sono dentro</h2><span class="hint" id="incCampElCap"></span></div>
+      <div class="card-b scroll"><table id="incCampElenco"></table></div>
+    </div>
     <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 0">
       Lo stesso funnel della Dashboard, con il <b>Real spaccato per famiglia di campagna</b>. Le famiglie si riconoscono dal <b>nome della campagna</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> in cambio del contatto e nel nome porta il <b>PDF</b> (&ldquo;TOFU&nbsp;-&nbsp;Conversioni&nbsp;-&nbsp;Demand&nbsp;Gen&nbsp;-&nbsp;<b>PDF</b>&nbsp;Incassi&nbsp;Intelligenti&hellip;&rdquo;), la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni&nbsp;/&nbsp;<b>Landing</b>&hellip;&rdquo;). Il nome non sta sempre nello stesso campo &mdash; sulla campagna awareness &egrave; in <code>utm_campaign</code>, sulla lead gen in <code>utm_medium</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si guardano tutti e cinque i campi insieme. &middot;
       <b>Altro</b> non &egrave; un avanzo da ignorare: ci finisce quello che non &egrave; n&eacute; l&rsquo;una n&eacute; l&rsquo;altra, oggi il contatto arrivato dal <b>link di una mail ActiveCampaign</b>, che non &egrave; una campagna pubblicitaria. Se un giorno una colonna Altro si gonfia, vuol dire che c&rsquo;&egrave; una campagna con un nome che le due regole non riconoscono: va letta e, se serve, la regola va allargata. &middot;
@@ -4112,8 +4116,30 @@ function incCampInit() {
   });
   incCampChips();
 }
+/* Il mese di partenza non e' il corrente a scatola chiusa: a inizio mese il corrente ha
+   pochissimi lead e la vista sembra rotta (l'1 dicembre 2026 Dicembre aveva due lead in tutto,
+   entrambi awareness, e la tabella era una colonna di zeri che non faceva vedere nessuna
+   differenza fra le due famiglie). Si parte percio' dall'ultimo mese chiuso che ha dei lead,
+   una volta sola, al primo disegno con i dati: dopo comanda chi clicca i chip. */
+var incCampMesiScelti = false;
+function incCampMeseUtile() {
+  var r = ((INC && INC.campagne) || [])[0]; if (!r || !r.tipi) return null;
+  var lead = function (m) {
+    var tot = 0;
+    Object.keys(r.tipi).forEach(function (k) { var v = r.tipi[k] && r.tipi[k][m]; if (v != null) tot += v; });
+    return tot;
+  };
+  for (var m = CUR_MONTH - 2; m >= 0; m--) if (lead(m) > 0) return m;   // ultimo mese chiuso con lead
+  var c = CUR_MONTH - 1;
+  return (c >= 0 && lead(c) > 0) ? c : null;                            // se no, il mese in corso
+}
 function renderIncassiCamp() {
   var el = document.getElementById("incCampTable"); if (!el) return;
+  if (!incCampMesiScelti && INC && INC.campagne && INC.campagne.length) {
+    incCampMesiScelti = true;
+    var mu = incCampMeseUtile();
+    if (mu != null && incCampMesi.length === 1 && incCampMesi[0] !== mu) { incCampMesi = [mu]; incCampChips(); }
+  }
   var st = document.getElementById("incCampStato");
   if (st) st.textContent = INC_ERR ? ("Dati non disponibili: " + INC_ERR) : ((INC && INC.snapshot) ? ("Aggiornato: " + INC.snapshot) : "Carico da Salesforce…");
   if (st) st.style.color = INC_ERR ? "var(--bad)" : "var(--muted)";
@@ -4121,6 +4147,7 @@ function renderIncassiCamp() {
   var righe = ((INC && INC.campagne) || []).slice();
   if (!righe.length) {
     el.innerHTML = '<tbody><tr><td class="muted" style="padding:16px">' + (INC_ERR ? ("Nessun dato: " + esc(INC_ERR)) : (INC ? "Lo split per campagna non e’ arrivato con i dati: riapri la Dashboard per ricaricare." : "Carico…")) + '</td></tr></tbody>';
+    renderIncassiCampElenco([]);   // niente pivot, niente elenco: non si lascia in piedi una lista vecchia
     return;
   }
   var tipi = (INC && INC.campTipi) || [{ k: "leadgen", t: "Campagne lead gen" }, { k: "aware", t: "Campagne awareness" }, { k: "altro", t: "Altro" }];
@@ -4177,6 +4204,34 @@ function renderIncassiCamp() {
       if (di) { skipGuardOnce = true; di.focus(); }
     });
   });
+  renderIncassiCampElenco(tipi);
+}
+/* Le campagne vere dietro le due colonne, coi loro nomi. E' la prova del nove della
+   classificazione: se una riga sta nella famiglia sbagliata si vede qui, non nei totali. */
+function renderIncassiCampElenco(tipi) {
+  var el = document.getElementById("incCampElenco"); if (!el) return;
+  var cap = document.getElementById("incCampElCap");
+  var lista = ((INC && INC.campElenco) || []).map(function (c) {
+    return { nome: c.nome, dettaglio: c.dettaglio, tipo: c.tipo, n: incCampSomma(c.mesi) };
+  }).filter(function (c) { return c.n != null && c.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+  var nomi = {}; (tipi || []).forEach(function (x) { nomi[x.k] = x.t; });
+  var mesi = incCampMesi.map(function (m) { return MESI_LUNGHI[m]; }).join(", ");
+  if (cap) cap.textContent = mesi + (lista.length ? " \u00b7 " + lista.length + (lista.length === 1 ? " campagna" : " campagne") : "");
+  if (!lista.length) {
+    el.innerHTML = '<tbody><tr><td class="muted" style="padding:16px">Nessun lead nei mesi selezionati.</td></tr></tbody>';
+    return;
+  }
+  var tot = lista.reduce(function (s2, c) { return s2 + c.n; }, 0);
+  var h = '<thead><tr><th class="voce">Campagna</th><th>Famiglia</th><th>Lead</th><th>% sui lead</th></tr></thead><tbody>';
+  lista.forEach(function (c) {
+    var col = c.tipo === "aware" ? "var(--accent)" : (c.tipo === "leadgen" ? "var(--good)" : "var(--warn)");
+    h += '<tr><td class="voce" title="' + esc(c.dettaglio) + '" style="max-width:420px;white-space:normal;word-break:break-word;font-size:11.5px;line-height:1.35">' + esc(c.nome) + '</td>'
+      + '<td style="color:' + col + ';font-weight:600">&#9679; ' + esc(nomi[c.tipo] || c.tipo) + '</td>'
+      + '<td class="tnum">' + nf(c.n) + '</td>'
+      + '<td class="tnum" style="color:var(--accent)">' + (tot ? (c.n / tot * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%" : '<span class="muted">&mdash;</span>') + '</td></tr>';
+  });
+  h += '<tr class="sep"><td class="voce" style="font-weight:800">Totale</td><td></td><td class="tnum" style="font-weight:800">' + nf(tot) + '</td><td class="tnum">100%</td></tr>';
+  el.innerHTML = h + '</tbody>';
 }
 var INC_VOCE_PAG="Pagante al 31\u00b0 giorno";
 function incStato(t,err){var el=document.getElementById("incStato"); if(!el)return;

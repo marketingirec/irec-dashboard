@@ -151,6 +151,43 @@ const iiGrpStatoCamp = ()=>{
 /* Da righe (mese, campi campagna, conteggio) a tre serie da dodici mesi, una per famiglia.
    I mesi futuri restano null, i mesi gia' passati senza righe vanno a zero: la differenza fra
    "non e' ancora successo" e "nessuno". */
+/* L'elenco delle campagne vere dietro le due colonne. Senza questo la vista dice "17 awareness
+   e 12 lead gen" e bisogna fidarsi: con i nomi davanti si controlla che la riga sia finita nella
+   famiglia giusta, e si vede subito se una campagna nuova e' atterrata in Altro.
+   Il nome non sta in un campo fisso (il tracciamento ha invertito medium e campaign), quindi si
+   prende il piu' lungo fra i quattro campi che possono contenerlo - i nomi delle campagne sono
+   lunghi, "lal 6%" e "link" no - e si porta dietro tutti e cinque i valori per il tooltip, cosi'
+   non si perde niente. utm_content e' la creativita', non la campagna: resta fuori dal nome. */
+/* Le campagne vere dietro i Lead totali, coi loro nomi: servono come prova della
+   classificazione, perche' sui numeri da soli non si vede se una campagna e' finita nella
+   famiglia sbagliata. Si raggruppa sui primi quattro campi e non su utm_content, che porta
+   la creativita' (Single Image 2, Video 2 - Elisa...): tenendolo nella chiave la stessa
+   campagna comparirebbe spezzata in piu' righe. */
+function iiElencoCamp(recs, curM){
+  const CAMPI = II_CAMP_CAMPI.slice(0,4);
+  const map = {};
+  (recs||[]).forEach(r => {
+    const val = CAMPI.map((_f,k)=>String(r['c'+k]||'').trim());
+    const chiave = val.join(' \u241f ');
+    if (!map[chiave]) {
+      /* Il nome: il piu' lungo dei quattro campi, perche' il tracciamento non e' coerente —
+         su una campagna il nome sta in utm_campaign, sull'altra in utm_medium. */
+      const cand = val.filter(Boolean).sort((a,b)=>b.length-a.length);
+      map[chiave] = {
+        nome: cand[0] || '(nessun parametro)',
+        dettaglio: CAMPI.map((f,k)=>f.replace('__c','') + ': ' + (val[k] || '\u2014')).join(' \u00b7 '),
+        tipo: iiTipoCamp(r),
+        mesi: new Array(12).fill(null),
+        tot: 0
+      };
+    }
+    const m = +r.m; if (!(m>=1 && m<=12)) return;
+    const o = map[chiave];
+    o.mesi[m-1] = (o.mesi[m-1] || 0) + (r.t == null ? 0 : +r.t);
+    o.tot += (r.t == null ? 0 : +r.t);
+  });
+  return Object.keys(map).map(k=>map[k]).sort((a,b)=>b.tot-a.tot);
+}
 function iiPerTipo(recs, curM, filtro){
   const out = {};
   II_TIPI.forEach(x => { out[x.k] = new Array(12).fill(null); });
@@ -391,12 +428,13 @@ export default async function handler(req, res){
          separata dalla dashboard proprio per non appesantire questa con altre righe. Se una
          query non va, quella voce resta senza split invece di far fallire tutto: la vista
          mostra un trattino e si capisce dove manca. */
-      const campagne=[];
+      const campagne=[]; let campElenco=[];
       try{
         const perStatoCamp = await soql(ctx, iiGrpStatoCamp());
         for(const v of II_VOCI){
           const recs = await soql(ctx, iiGrpCamp(v.i));
           campagne.push({ v:v.v, tipi: iiPerTipo(recs, curM) });
+          if(v.i===0) campElenco = iiElencoCamp(recs, curM);   // le campagne dietro i Lead totali
           if(v.i===0){
             for(const st of II_STATI){
               campagne.push({ v:'di cui '+st, sub:true,
@@ -407,7 +445,7 @@ export default async function handler(req, res){
       }catch(_e){ /* la vista Campagne si arrangia: senza dati disegna i trattini */ }
 
       res.status(200).json({ year:YEAR, curMonth:curM, snapshot:today, voci, fonti,
-                             campTipi:II_TIPI, campagne });
+                             campTipi:II_TIPI, campagne, campElenco });
       return;
     }
 
