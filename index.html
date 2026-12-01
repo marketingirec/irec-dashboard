@@ -292,7 +292,6 @@
     <div class="mm-group mm-incassi">
       <span class="mm-title">Incassi</span>
       <button class="mm-item" data-view="incassi-dash">Dashboard</button>
-      <button class="mm-item" data-view="incassi-camp">Campagne</button>
       <button class="mm-item" data-view="incassi-tax">Tassonomia Incassi</button>
     </div>
   </nav>
@@ -938,19 +937,7 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
       </p>
     </div>
 
-    <div class="card">
-      <div class="card-h">
-        <h2>Da dove arrivano</h2>
-        <span class="hint">Sorgenti intercettate dal filtro, sui lead dell&rsquo;anno</span>
-      </div>
-      <div class="card-b scroll"><table id="incFonti"></table></div>
-    </div>
-  </div>
-
-  <!-- ============ INCASSI : CAMPAGNE (lead gen vs awareness) ============ -->
-  <div id="view-incassi-camp" class="view" style="display:none">
-    <div id="incCampStato" style="font-size:13px;font-weight:560;margin:0 2px 16px;min-height:18px;color:var(--muted)"></div>
-    <div class="card">
+    <div class="card" id="incCampCard" style="margin-bottom:18px">
       <div class="card-h" style="flex-wrap:wrap;gap:10px">
         <h2>Budget vs Real &middot; per famiglia di campagna</h2>
         <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">
@@ -963,12 +950,19 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
       <div class="card-h"><h2>Quali campagne ci sono dentro</h2><span class="hint" id="incCampElCap"></span></div>
       <div class="card-b scroll"><table id="incCampElenco"></table></div>
     </div>
-    <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 0">
-      Lo stesso funnel della Dashboard, con il <b>Real spaccato per famiglia di campagna</b>. Le famiglie si riconoscono dal <b>nome della campagna</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> in cambio del contatto e nel nome porta il <b>PDF</b> (&ldquo;TOFU&nbsp;-&nbsp;Conversioni&nbsp;-&nbsp;Demand&nbsp;Gen&nbsp;-&nbsp;<b>PDF</b>&nbsp;Incassi&nbsp;Intelligenti&hellip;&rdquo;), la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni&nbsp;/&nbsp;<b>Landing</b>&hellip;&rdquo;). Il nome non sta sempre nello stesso campo &mdash; sulla campagna awareness &egrave; in <code>utm_campaign</code>, sulla lead gen in <code>utm_medium</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si guardano tutti e cinque i campi insieme. &middot;
+    <p class="hint" style="color:var(--muted);font-size:12px;margin:0 2px 18px">
+      Lo stesso funnel di sopra, con il <b>Real spaccato per famiglia di campagna</b>. Le famiglie si riconoscono dal <b>nome della campagna</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> in cambio del contatto e nel nome porta il <b>PDF</b> (&ldquo;TOFU&nbsp;-&nbsp;Conversioni&nbsp;-&nbsp;Demand&nbsp;Gen&nbsp;-&nbsp;<b>PDF</b>&nbsp;Incassi&nbsp;Intelligenti&hellip;&rdquo;), la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni&nbsp;/&nbsp;<b>Landing</b>&hellip;&rdquo;). Il nome non sta sempre nello stesso campo &mdash; sulla campagna awareness &egrave; in <code>utm_campaign</code>, sulla lead gen in <code>utm_medium</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si guardano tutti e cinque i campi insieme. &middot;
       <b>Altro</b> non &egrave; un avanzo da ignorare: ci finisce quello che non &egrave; n&eacute; l&rsquo;una n&eacute; l&rsquo;altra, oggi il contatto arrivato dal <b>link di una mail ActiveCampaign</b>, che non &egrave; una campagna pubblicitaria. Se un giorno una colonna Altro si gonfia, vuol dire che c&rsquo;&egrave; una campagna con un nome che le due regole non riconoscono: va letta e, se serve, la regola va allargata. &middot;
-      Il <b>Budget</b> &egrave; lo stesso della Dashboard (non esiste ancora un forecast, si scrive a mano e resta su questo browser) e si modifica <b>selezionando un mese solo</b>; con pi&ugrave; mesi selezionati mostra la somma, in sola lettura. Le righe <b>di cui</b> non hanno budget. &middot;
+      Il <b>Budget</b> &egrave; lo stesso della tabella qui sopra (non esiste ancora un forecast, si scrive a mano e resta su questo browser) e si modifica <b>selezionando un mese solo</b>; con pi&ugrave; mesi selezionati mostra la somma, in sola lettura. Le righe <b>di cui</b> non hanno budget. &middot;
       Le due righe <b>di cui Nuovo</b> e <b>di cui Attivo&nbsp;&ndash;&nbsp;Working</b> sono lo <b>stato di adesso</b>: calano da sole man mano che i lead vengono lavorati.
     </p>
+    <div class="card">
+      <div class="card-h">
+        <h2>Da dove arrivano</h2>
+        <span class="hint">Sorgenti intercettate dal filtro, sui lead dell&rsquo;anno</span>
+      </div>
+      <div class="card-b scroll"><table id="incFonti"></table></div>
+    </div>
   </div>
 
   <!-- ============ TASSONOMIA INCASSI ============ -->
@@ -4080,12 +4074,13 @@ var INC_PAG=[null,null,null,null,null,null,null,null,null,null,null,null];
 try{var _p=JSON.parse(localStorage.getItem("incassi_paganti")||"null");
     if(_p&&_p.length===12)INC_PAG=_p;}catch(e){}
 function incSalvaPag(){try{localStorage.setItem("incassi_paganti",JSON.stringify(INC_PAG));}catch(e){}}
-/* ---------- Incassi: vista Campagne (lead gen contro awareness) ----------
-   Vive a parte dalla Dashboard di proposito: lo stesso funnel con tre colonne in piu' per
-   ogni voce avrebbe reso illeggibile la tabella mese per mese, e questa lettura non serve
-   tutti i giorni. I dati arrivano dalla stessa chiamata (/api/dashboard?view=incassi), che
-   porta con se' il campo .campagne: aprire questa vista non fa una seconda richiesta.
-   Il budget e' lo stesso oggetto della Dashboard (INC_BUD), quindi un numero scritto di qua
+/* ---------- Incassi: spaccato per famiglia di campagna (lead gen contro awareness) ----------
+   Due card dentro la Dashboard di Incassi: il funnel col Real diviso per famiglia, e sotto
+   l'elenco delle campagne vere che ci stanno dentro. Erano una vista a parte (#incassi/campagne);
+   stanno qui perche' si leggono insieme al funnel, non al posto suo. Il vecchio indirizzo
+   continua a funzionare e porta sulla card. I dati arrivano dalla stessa chiamata
+   (/api/dashboard?view=incassi, campi .campagne e .campElenco): nessuna richiesta in piu'.
+   Il budget e' lo stesso oggetto della tabella sopra (INC_BUD), quindi un numero scritto di qua
    si vede di la' e viceversa: e' lo stesso budget, non due. */
 var incCampMesi = [Math.max(0, CUR_MONTH - 1)];   // multi-selezione, indici 0-11, almeno uno
 function incCampSomma(serie) {
@@ -4140,13 +4135,9 @@ function renderIncassiCamp() {
     var mu = incCampMeseUtile();
     if (mu != null && incCampMesi.length === 1 && incCampMesi[0] !== mu) { incCampMesi = [mu]; incCampChips(); }
   }
-  var st = document.getElementById("incCampStato");
-  if (st) st.textContent = INC_ERR ? ("Dati non disponibili: " + INC_ERR) : ((INC && INC.snapshot) ? ("Aggiornato: " + INC.snapshot) : "Carico da Salesforce…");
-  if (st) st.style.color = INC_ERR ? "var(--bad)" : "var(--muted)";
-
   var righe = ((INC && INC.campagne) || []).slice();
   if (!righe.length) {
-    el.innerHTML = '<tbody><tr><td class="muted" style="padding:16px">' + (INC_ERR ? ("Nessun dato: " + esc(INC_ERR)) : (INC ? "Lo split per campagna non e’ arrivato con i dati: riapri la Dashboard per ricaricare." : "Carico…")) + '</td></tr></tbody>';
+    el.innerHTML = '<tbody><tr><td class="muted" style="padding:16px">' + (INC_ERR ? ("Nessun dato: " + esc(INC_ERR)) : (INC ? "Lo split per campagna non e’ arrivato con i dati: ricarica la pagina." : "Carico…")) + '</td></tr></tbody>';
     renderIncassiCampElenco([]);   // niente pivot, niente elenco: non si lascia in piedi una lista vecchia
     return;
   }
@@ -4351,7 +4342,6 @@ function ancoraCorrente(){
   if(currentView==="irec-dash")return "irec/"+(currentTab||"mom");
   if(currentView==="rf-dash")return "rf/"+(rfTab||"andamento");
   if(currentView==="incassi-dash")return "incassi";
-  if(currentView==="incassi-camp")return "incassi/campagne";
   return currentView;   // irec-tax, rf-tax, incassi-tax
 }
 var ancoraFerma=false;
@@ -4368,7 +4358,13 @@ function vaiAdAncora(h){
   ancoraFerma=true;
   try{
     if(area==="irec-tax"||area==="rf-tax"||area==="incassi-tax"){ showView(area); return true; }
-    if(area==="incassi"){ showView(tab==="campagne"?"incassi-camp":"incassi-dash"); return true; }
+    if(area==="incassi"){
+      /* #incassi/campagne era una vista a parte: ora le campagne stanno dentro la Dashboard,
+         ma il vecchio indirizzo resta buono e porta sulla card giusta. */
+      showView("incassi-dash");
+      if(tab==="campagne") setTimeout(function(){ var c=document.getElementById("incCampCard"); if(c)c.scrollIntoView({block:"start"}); }, 120);
+      return true;
+    }
     if(area==="irec"||area==="rf"){
       showView(area==="irec"?"irec-dash":"rf-dash");
       if(!tab)return true;
@@ -4386,7 +4382,7 @@ function vaiAdAncora(h){
   return false;
 }
 function showView(v){
-  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-camp","incassi-tax"];
+  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax"];
   if(views.indexOf(v)<0)v="irec-dash";
   currentView=v;
   views.forEach(function(id){var el=document.getElementById("view-"+id); if(el)el.style.display=(id===v)?"":"none";});
@@ -4401,10 +4397,7 @@ function showView(v){
   var rbar=document.getElementById("refreshBar"); if(rbar&&!onDash)rbar.style.display="none";
   if(v==="irec-tax")renderTaxonomyIREC();
   if(v==="rf-dash")renderRFActive();
-  if(v==="incassi-dash"){renderIncassi();caricaIncassi();}
-  /* La vista Campagne vive sugli stessi dati della Dashboard: se non sono ancora arrivati
-     li chiede, cosi' si puo' entrare da qui senza passare dalla Dashboard. */
-  if(v==="incassi-camp"){renderIncassiCamp();caricaIncassi();}
+  if(v==="incassi-dash"){renderIncassi();renderIncassiCamp();caricaIncassi();}
   updateOverlay();
   try{localStorage.setItem("irec_view",v);}catch(e){}
   scriviAncora();
@@ -4438,7 +4431,7 @@ function budgetGuardInit(){
 function initControls(){
   updBadge();
   budgetGuardInit();
-  incCampInit();   // chip dei mesi della vista Campagne di Incassi
+  incCampInit();   // chip dei mesi della card per famiglia di campagna
   document.getElementById("refreshBtn").addEventListener("click",doRefreshIREConly);
   var _rfB=document.getElementById("refreshBtnRF"); if(_rfB)_rfB.addEventListener("click",doRefreshRFonly);
   var _rfBy=document.getElementById("refreshBtnRFyear"); if(_rfBy)_rfBy.addEventListener("click",doRefreshRFyear);
