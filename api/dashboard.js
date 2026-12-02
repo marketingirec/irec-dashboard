@@ -34,8 +34,21 @@ const NON_II = ' AND ' + II_CAMPI.map(c =>
   `(${c}=null OR (` + II_PAT.map(p => `(NOT ${c} LIKE '${p}')`).join(' AND ') + '))'
 ).join(' AND ');
 
+/* Non basta guardare la provenienza: un'opportunity puo' vendere Incassi Intelligenti anche
+   quando il contatto non e' arrivato da una campagna di Incassi (un cliente gia' nostro, un
+   partner, il passaparola). Si vede dalle righe prodotto, e quelle opportunity NON sono di
+   IREC: nel 2026 sono nove, tutte sotto il RecordType IREC, e stavano in IREC solo perche' il
+   filtro per utm non le intercetta (verificato il 2/12/2026: zero di loro passa il filtro per
+   provenienza, quindi questa regola non duplica nulla).
+   Il discriminante e' la Family del prodotto, 'IREC / Incassi Intelligenti', che oggi raccoglie
+   tutti e tre i prodotti (Entry, Value, Premium) e nient'altro - meglio del nome, che prenderebbe
+   anche un prodotto battezzato male. La clausola vale solo sulle Opportunity: i Lead non hanno
+   righe prodotto, per loro resta la sola provenienza (NON_II). */
+const II_FAMILY = 'IREC / Incassi Intelligenti';
+const NON_II_PROD = ` AND Id NOT IN (SELECT OpportunityId FROM OpportunityLineItem WHERE Product2.Family='${II_FAMILY}')`;
+
 const LB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NON_II;
-const OB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(CloseDate)=" + YEAR + NON_II;
+const OB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(CloseDate)=" + YEAR + NON_II + NON_II_PROD;
 const NP = "'NON IN TARGET PER MANCANZA DOCUMENTAZIONE','NON IN TARGET PER TRADING ONLINE','NON IN TARGET - VITTIMA DI TRUFFA','NON IN TARGET CERCA CESSIONE DEL CREDITO','NON IN TARGET CERCA ASSICURAZIONE DEL CREDITO','NON IN TARGET CERCA RECUPERO CREDITI FISCALI','NON HA CREDITI DA RECUPERARE/ VUOLE SOLO INFO','HA GIÀ RISOLTO / LO HANNO PAGATO','NON GENERA INSOLUTI'";
 const NT = "'VUOLE COLLABORARE CON NOI','NON IN TARGET PER MANCANZA DOCUMENTAZIONE','NON IN TARGET PER AZIONE LEGALE IN CORSO','NON IN TARGET PER TRADING ONLINE','NON IN TARGET - VITTIMA DI TRUFFA','NON IN TARGET CERCA CESSIONE DEL CREDITO','NON IN TARGET CERCA ASSICURAZIONE DEL CREDITO','NON IN TARGET CERCA RECUPERO CREDITI FISCALI','NON IN TARGET PER FALLIMENTO/LIQUIDAZIONE/CONCORDATO','NON IN TARGET CERCA FINANZIAMENTO PERSONALE','NON IN TARGET CERCA FINANZIAMENTO AZIENDA','NON HA CREDITI DA RECUPERARE/ VUOLE SOLO INFO','NON GENERA INSOLUTI','HA GIÀ RISOLTO / LO HANNO PAGATO'";
 const CM = "CALENDAR_MONTH(Data_Compilazione_Questionario__c)";
