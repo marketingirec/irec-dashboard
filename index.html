@@ -91,11 +91,11 @@
     padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
   .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
   .tabgrp{align-self:center;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:0 8px 9px 0;white-space:nowrap}
-  .rftabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
-  .rftabs button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:560;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
-  .rftabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
-  .rfpanel{display:none}
-  .rfpanel.active{display:block}
+  .rftabs,.inctabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
+  .rftabs button,.inctabs button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:560;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .rftabs button[aria-selected="true"],.inctabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+  .rfpanel,.incpanel{display:none}
+  .rfpanel.active,.incpanel.active{display:block}
   /* overlay barra di caricamento sui tab in aggiornamento */
   .loadov{position:absolute;inset:0;background:rgba(246,248,251,.74);display:flex;align-items:flex-start;justify-content:center;padding-top:64px;z-index:30;border-radius:14px;backdrop-filter:saturate(1) blur(.5px)}
   :root:not([data-theme="light"]) .loadov{background:rgba(14,20,31,.74)}
@@ -915,7 +915,15 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
   <div id="view-incassi-dash" class="view" style="display:none">
     <div id="incStato" style="font-size:13px;font-weight:560;margin:0 2px 16px;min-height:18px;color:var(--muted)"></div>
 
-    <div class="card" style="margin-bottom:18px">
+    <nav class="inctabs" id="tabsInc" role="tablist" aria-label="Sezioni di Incassi Intelligenti">
+      <button role="tab" aria-selected="true"  data-inctab="funnel">Funnel</button>
+      <button role="tab" aria-selected="false" data-inctab="pivot">Pivot Budget vs Real</button>
+      <button role="tab" aria-selected="false" data-inctab="campagne">Campagne</button>
+      <button role="tab" aria-selected="false" data-inctab="fonti">Da dove arrivano</button>
+    </nav>
+
+    <div class="incpanel active" id="incpanel-funnel">
+    <div class="card">
       <div class="card-h">
         <h2>Funnel Incassi Intelligenti &middot; gennaio &rarr; dicembre</h2>
         <span class="hint">Lead per data questionario &middot; MQL e seguenti per CloseDate</span>
@@ -925,8 +933,10 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
         Le due righe <b>di cui</b> sotto i Lead totali dicono in che stato sta il lead <b>adesso</b>: <b>Nuovo</b> &egrave; quello che nessuno ha ancora preso in mano, <b>Attivo&nbsp;&ndash;&nbsp;Working</b> quello che un operatore sta lavorando. Insieme sono la <b>coda ancora aperta</b> su quel mese, e <b>non fanno il totale</b>: gli altri lead sono gi&agrave; a un esito (Convertito, Chiuso&nbsp;&ndash;&nbsp;Scartato, Scartato, Non Risponde) e non si contano qui. Essendo lo stato di oggi, questi due numeri <b>calano da soli</b> col passare dei giorni: un lead di ottobre lavorato stasera domani non &egrave; pi&ugrave; Nuovo. Il mese resta quello della <b>compilazione del questionario</b>, come per i Lead totali.
       </p>
     </div>
+    </div>
 
-    <div class="card" style="margin-bottom:18px">
+    <div class="incpanel" id="incpanel-pivot">
+    <div class="card">
       <div class="card-h">
         <h2>Budget vs Real &middot; dettaglio mese</h2>
         <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Mese <select id="incMese"></select></label>
@@ -936,7 +946,9 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
         Il <b>budget di Incassi Intelligenti non &egrave; ancora stato definito</b>: la colonna c&rsquo;&egrave; ed &egrave; scrivibile, e quello che scrivi resta su questo browser finch&eacute; non arriver&agrave; un forecast vero. Vale lo stesso per i <b>Paganti al 31&deg; giorno</b>, che si scrivono a mano nella tabella qui sopra: quel dato non sta in Salesforce.
       </p>
     </div>
+    </div>
 
+    <div class="incpanel" id="incpanel-campagne">
     <div class="card" id="incCampCard" style="margin-bottom:18px">
       <div class="card-h" style="flex-wrap:wrap;gap:10px">
         <h2>Budget vs Real &middot; per famiglia di campagna</h2>
@@ -956,12 +968,16 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
       Il <b>Budget</b> &egrave; lo stesso della tabella qui sopra (non esiste ancora un forecast, si scrive a mano e resta su questo browser) e si modifica <b>selezionando un mese solo</b>; con pi&ugrave; mesi selezionati mostra la somma, in sola lettura. Le righe <b>di cui</b> non hanno budget. &middot;
       Le due righe <b>di cui Nuovo</b> e <b>di cui Attivo&nbsp;&ndash;&nbsp;Working</b> sono lo <b>stato di adesso</b>: calano da sole man mano che i lead vengono lavorati.
     </p>
+    </div>
+
+    <div class="incpanel" id="incpanel-fonti">
     <div class="card">
       <div class="card-h">
         <h2>Da dove arrivano</h2>
         <span class="hint">Sorgenti intercettate dal filtro, sui lead dell&rsquo;anno</span>
       </div>
       <div class="card-b scroll"><table id="incFonti"></table></div>
+    </div>
     </div>
   </div>
 
@@ -4240,6 +4256,21 @@ function caricaIncassi(){
 }
 function incBud(voce,m){var r=INC_BUD[voce]; var v=r?r[m]:null;
   return (v==null||v==="")?null:+v;}
+/* ---------- Incassi: tab Funnel / Pivot / Campagne / Da dove arrivano ----------
+   Stesso meccanismo delle tab RF (classi .incpanel e .inctabs, un pannello visibile alla
+   volta). Le tabelle le disegna sempre tutte renderIncassi(): sono quattro tabelle piccole
+   sugli stessi dati gia' in memoria, quindi non vale la pena disegnarle a richiesta, e cosi'
+   la tab che apri e' gia' pronta. */
+var incTab = "funnel";
+function incShowTab(tab){
+  incTab = tab;
+  document.querySelectorAll(".incpanel").forEach(function(p){ p.classList.remove("active"); });
+  var p = document.getElementById("incpanel-" + tab); if(p) p.classList.add("active");
+  document.querySelectorAll(".inctabs button").forEach(function(b){
+    b.setAttribute("aria-selected", b.getAttribute("data-inctab") === tab ? "true" : "false");
+  });
+  scriviAncora();
+}
 function renderIncassi(){
   var t1=document.getElementById("incTable"), t2=document.getElementById("incPiv"), t3=document.getElementById("incFonti");
   if(!t1)return;
@@ -4341,7 +4372,7 @@ function renderIncassi(){
 function ancoraCorrente(){
   if(currentView==="irec-dash")return "irec/"+(currentTab||"mom");
   if(currentView==="rf-dash")return "rf/"+(rfTab||"andamento");
-  if(currentView==="incassi-dash")return "incassi";
+  if(currentView==="incassi-dash")return "incassi/"+(incTab||"funnel");
   return currentView;   // irec-tax, rf-tax, incassi-tax
 }
 var ancoraFerma=false;
@@ -4359,10 +4390,11 @@ function vaiAdAncora(h){
   try{
     if(area==="irec-tax"||area==="rf-tax"||area==="incassi-tax"){ showView(area); return true; }
     if(area==="incassi"){
-      /* #incassi/campagne era una vista a parte: ora le campagne stanno dentro la Dashboard,
-         ma il vecchio indirizzo resta buono e porta sulla card giusta. */
+      /* #incassi/campagne era una vista a parte prima del 2/12/2026: ora e' una tab, e il
+         vecchio indirizzo ci arriva da solo. */
       showView("incassi-dash");
-      if(tab==="campagne") setTimeout(function(){ var c=document.getElementById("incCampCard"); if(c)c.scrollIntoView({block:"start"}); }, 120);
+      var bi = tab ? document.querySelector('.inctabs button[data-inctab="'+tab+'"]') : null;
+      if(bi) bi.click();
       return true;
     }
     if(area==="irec"||area==="rf"){
@@ -4591,6 +4623,7 @@ function initControls(){
   }
   var rfb=document.getElementById("rfRefreshBtn"); if(rfb)rfb.addEventListener("click",refreshRF);
   document.querySelectorAll(".rftabs button").forEach(function(b){ b.addEventListener("click",function(){rfShowTab(b.getAttribute("data-rftab"));}); });
+  document.querySelectorAll(".inctabs button").forEach(function(b){ b.addEventListener("click",function(){incShowTab(b.getAttribute("data-inctab"));}); });
   var _wcsv=document.getElementById("rfWalCsv"); if(_wcsv)_wcsv.addEventListener("click",walletCsv);
   var _wq=document.getElementById("rfWalQ");
   if(_wq)_wq.addEventListener("input",function(){walQ=_wq.value; renderWallet(); _wq.focus();});
