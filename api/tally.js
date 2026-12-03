@@ -68,10 +68,14 @@ async function aGruppi(voci, n, fn) {
   return out;
 }
 
-async function submissions(formId) {
+/* Il periodo si chiede all'API invece di scaricare tutto e buttare via: startDate/endDate sono
+   parametri suoi. Il filtro per anno resta anche lato nostro, nel ciclo piu' sotto, perche' se
+   un giorno l'API ignorasse questi parametri il conteggio non deve cambiare di nascosto. */
+async function submissions(formId, da, a) {
   const tutte = [];
-  for (let p = 1; p <= 20; p++) {           // tetto di sicurezza: 20 pagine = 2000 risposte
-    const j = await tally(`/forms/${formId}/submissions?page=${p}&limit=100&filter=completed`);
+  const periodo = `&startDate=${encodeURIComponent(da)}&endDate=${encodeURIComponent(a)}`;
+  for (let p = 1; p <= 20; p++) {           // tetto di sicurezza: 20 pagine x 500 = 10.000
+    const j = await tally(`/forms/${formId}/submissions?page=${p}&limit=500&filter=completed${periodo}`);
     const s = j.submissions || [];
     tutte.push(...s);
     if (!j.hasMore || !s.length) break;
@@ -91,8 +95,11 @@ export default async function handler(req, res) {
        basta, senza spendere una chiamata a testa per sapere che non servono. */
     const daLeggere = tutti.filter((f) => (f.numberOfSubmissions || 0) > 0 && prodottoDi(norm(f.name)));
 
+    const da = Y + '-01-01T00:00:00Z', a = Y + '-12-31T23:59:59Z';
+    /* A gruppi di 4: Tally concede 100 richieste al minuto, e una decina di moduli in
+       sequenza manderebbe la funzione in timeout prima di finire. */
     const letti = await aGruppi(daLeggere, 4, async (f) => {
-      try { return { f, subs: await submissions(f.id) }; }
+      try { return { f, subs: await submissions(f.id, da, a) }; }
       catch (e) { return { f, subs: [], errore: String((e && e.message) || e) }; }
     });
 
