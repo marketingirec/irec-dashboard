@@ -964,7 +964,8 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
     </div>
     <p class="hint" style="color:var(--muted);font-size:12px;margin:0 2px 18px">
       Lo stesso funnel di sopra, con il <b>Real spaccato per famiglia di campagna</b>. Le famiglie si riconoscono dal <b>nome della campagna</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> in cambio del contatto e nel nome porta il <b>PDF</b> (&ldquo;TOFU&nbsp;-&nbsp;Conversioni&nbsp;-&nbsp;Demand&nbsp;Gen&nbsp;-&nbsp;<b>PDF</b>&nbsp;Incassi&nbsp;Intelligenti&hellip;&rdquo;), la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni&nbsp;/&nbsp;<b>Landing</b>&hellip;&rdquo;). Il nome non sta sempre nello stesso campo &mdash; sulla campagna awareness &egrave; in <code>utm_campaign</code>, sulla lead gen in <code>utm_medium</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si guardano tutti e cinque i campi insieme. &middot;
-      <b>Altro</b> non &egrave; un avanzo da ignorare: ci finisce quello che non &egrave; n&eacute; l&rsquo;una n&eacute; l&rsquo;altra, oggi il contatto arrivato dal <b>link di una mail ActiveCampaign</b>, che non &egrave; una campagna pubblicitaria. Se un giorno una colonna Altro si gonfia, vuol dire che c&rsquo;&egrave; una campagna con un nome che le due regole non riconoscono: va letta e, se serve, la regola va allargata. &middot;
+      <b>ActiveCampaign</b> &egrave; una colonna sua: il contatto che arriva dal <b>link di una mail</b> (<code>utm_source=activecampaign</code>) non &egrave; una campagna pubblicitaria e non va contato n&eacute; come lead gen n&eacute; come awareness, ma &egrave; un canale, non un avanzo. Si riconosce dalla <b>sorgente</b>, che &egrave; il canale, e per questo viene controllata <b>prima</b> delle altre due, che si riconoscono dal nome della campagna: una mail che porta l&rsquo;ebook ha &ldquo;PDF&rdquo; nel testo ma resta una mail. &middot;
+      <b>Altri canali</b> &egrave; quello che non &egrave; nessuna delle tre: oggi &egrave; vuota. Non &egrave; un avanzo da ignorare &mdash; se si gonfia vuol dire che c&rsquo;&egrave; una campagna o un canale con un nome che nessuna regola riconosce: va letto e, se serve, la regola va allargata. Meglio vederlo l&igrave; che contato in silenzio nella colonna sbagliata. &middot;
       Il <b>Budget</b> &egrave; lo stesso della tabella qui sopra (non esiste ancora un forecast, si scrive a mano e resta su questo browser) e si modifica <b>selezionando un mese solo</b>; con pi&ugrave; mesi selezionati mostra la somma, in sola lettura. Le righe <b>di cui</b> non hanno budget. &middot;
       Le due righe <b>di cui Nuovo</b> e <b>di cui Attivo&nbsp;&ndash;&nbsp;Working</b> sono lo <b>stato di adesso</b>: calano da sole man mano che i lead vengono lavorati.
     </p>
@@ -995,7 +996,7 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
         <tbody>
           <tr><td class="voce">Lead totali</td><td>Lead &middot; <code>Data_Compilazione_Questionario__c</code></td><td>Tutti i lead dell&rsquo;anno che passano il filtro Incassi Intelligenti. Nessuna esclusione: si contano anche quelli <b>senza</b> <code>utm_source</code>, cio&egrave; chi non arriva da un link tracciato. &Egrave; il denominatore della colonna <b>% sui lead</b>.</td></tr>
           <tr><td class="voce">di cui Nuovo<br><span class="muted" style="font-weight:400">di cui Attivo &ndash; Working</span></td><td>Lead &middot; <code>Status</code> di oggi</td><td>I Lead totali spaccati per <b>stato attuale del lead</b>: <b>Nuovo</b> = nessuno l&rsquo;ha ancora preso in mano, <b>Attivo - Working</b> = un operatore lo sta lavorando. Insieme sono la <b>coda ancora aperta</b> su quel mese. <b>Non fanno il totale</b>, ed &egrave; voluto: gli altri stati del picklist (<i>Convertito</i>, <i>Chiuso - Scartato</i>, <i>Scartato</i>, <i>Non Risponde</i>) sono esiti, non coda, e non si mostrano. Attenzione: lo stato &egrave; quello di <b>adesso</b>, non una fotografia del mese, quindi questi due numeri <b>calano da soli</b> man mano che i lead vengono lavorati; il mese di appartenenza resta per&ograve; quello della compilazione del questionario. Se la query sugli stati non risponde le celle restano a <b>trattino</b>, non a zero.</td></tr>
-          <tr><td class="voce">Campagne lead gen<br><span class="muted" style="font-weight:400">Campagne awareness</span><br><span class="muted" style="font-weight:400">Altro</span></td><td>Lead e Opportunity &middot; i 5 campi della campagna</td><td>La famiglia della campagna, nella vista <b>Campagne</b>. Si riconosce dal <b>nome</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> e nel nome porta il <b>PDF</b> (&ldquo;TOFU - Conversioni - Demand Gen - <b>PDF</b> Incassi Intelligenti - ABO - Interessi&rdquo;); la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni / <b>Landing</b>&rdquo;), e valgono anche <i>lead ads</i>, <i>lead form</i>, <i>modulo</i>. Il nome <b>non sta sempre nello stesso campo</b> &mdash; sull&rsquo;awareness &egrave; in <code>utm_campaign__c</code>, sulla lead gen in <code>utm_medium__c</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si cerca in tutti e cinque (<code>LeadSource</code> + i quattro utm), come fa il filtro di prodotto. L&rsquo;ordine &egrave; prima l&rsquo;ebook, poi la lead gen. <b>Altro</b> &egrave; quello che non &egrave; n&eacute; l&rsquo;uno n&eacute; l&rsquo;altro: oggi ci sta il contatto arrivato dal <b>link di una mail ActiveCampaign</b>, che non &egrave; una campagna pubblicitaria e non va contato come lead gen. Un nome nuovo che nessuna regola riconosce finisce l&igrave;, <b>dove si vede</b>, invece che in silenzio nella colonna sbagliata: se la colonna Altro cresce, va letta e la regola allargata.</td></tr>
+          <tr><td class="voce">Campagne lead gen<br><span class="muted" style="font-weight:400">Campagne awareness</span><br><span class="muted" style="font-weight:400">ActiveCampaign</span><br><span class="muted" style="font-weight:400">Altri canali</span></td><td>Lead e Opportunity &middot; i 5 campi della campagna</td><td>La famiglia della campagna, nella vista <b>Campagne</b>. Si riconosce dal <b>nome</b>: l&rsquo;<b>awareness</b> regala l&rsquo;<b>ebook</b> e nel nome porta il <b>PDF</b> (&ldquo;TOFU - Conversioni - Demand Gen - <b>PDF</b> Incassi Intelligenti - ABO - Interessi&rdquo;); la <b>lead gen</b> porta su una landing e chiede i dati subito (&ldquo;Conversioni / <b>Landing</b>&rdquo;), e valgono anche <i>lead ads</i>, <i>lead form</i>, <i>modulo</i>. Il nome <b>non sta sempre nello stesso campo</b> &mdash; sull&rsquo;awareness &egrave; in <code>utm_campaign__c</code>, sulla lead gen in <code>utm_medium__c</code>, perch&eacute; il tracciamento li ha invertiti &mdash; quindi si cerca in tutti e cinque (<code>LeadSource</code> + i quattro utm), come fa il filtro di prodotto. Le famiglie sono <b>quattro</b>. <b>ActiveCampaign</b> &egrave; il contatto arrivato dal <b>link di una mail</b> (<code>utm_source=activecampaign</code>, in tutte le grafie: attaccato, con lo spazio, col trattino, con l&rsquo;underscore): non &egrave; una campagna pubblicitaria e non va contato n&eacute; come lead gen n&eacute; come awareness. Si cerca <b>per prima</b>, perch&eacute; la mail si riconosce dalla <b>sorgente</b> (il canale) mentre le altre due si riconoscono dal <b>nome</b> della campagna: una mail che porta l&rsquo;ebook ha &ldquo;PDF&rdquo; nel testo ma resta una mail. Poi l&rsquo;ebook, poi la lead gen. Il filtro &egrave; strettamente ActiveCampaign, non &ldquo;email&rdquo; o &ldquo;newsletter&rdquo; in generale: la colonna porta quel nome e deve contenere quello. <b>Altri canali</b> &egrave; quello che non &egrave; nessuna delle tre: un nome nuovo che nessuna regola riconosce finisce l&igrave;, <b>dove si vede</b>, invece che in silenzio nella colonna sbagliata. Se cresce, va letta e la regola allargata.</td></tr>
           <tr><td class="voce">MQL</td><td>Opportunity &middot; <code>CloseDate</code></td><td>Opportunity nate dal lead, con <code>LeadSource != 'Reopen'</code> (le riaperture non sono contatti nuovi).</td></tr>
           <tr><td class="voce">SQL</td><td>Opportunity &middot; <code>CloseDate</code></td><td>MQL che hanno <b>un importo valorizzato</b> (anche 0,00), oppure sono in <code>StageName='Trattativa'</code>, oppure sono Chiuso-Perso con un motivo di perdita commerciale. &Egrave; il momento in cui la rete vendita ha preso in mano il contatto.</td></tr>
           <tr><td class="voce">Trattative</td><td>Opportunity &middot; <code>CloseDate</code></td><td>MQL con <b>importo valorizzato</b> (0,00 oppure maggiore di zero): c&rsquo;&egrave; una proposta sul tavolo.</td></tr>
@@ -4090,7 +4091,7 @@ var INC_PAG=[null,null,null,null,null,null,null,null,null,null,null,null];
 try{var _p=JSON.parse(localStorage.getItem("incassi_paganti")||"null");
     if(_p&&_p.length===12)INC_PAG=_p;}catch(e){}
 function incSalvaPag(){try{localStorage.setItem("incassi_paganti",JSON.stringify(INC_PAG));}catch(e){}}
-/* ---------- Incassi: spaccato per famiglia di campagna (lead gen contro awareness) ----------
+/* ---------- Incassi: spaccato per famiglia di campagna (quattro famiglie) ----------
    Due card dentro la Dashboard di Incassi: il funnel col Real diviso per famiglia, e sotto
    l'elenco delle campagne vere che ci stanno dentro. Erano una vista a parte (#incassi/campagne);
    stanno qui perche' si leggono insieme al funnel, non al posto suo. Il vecchio indirizzo
@@ -4130,7 +4131,7 @@ function incCampInit() {
 /* Il mese di partenza non e' il corrente a scatola chiusa: a inizio mese il corrente ha
    pochissimi lead e la vista sembra rotta (l'1 dicembre 2026 Dicembre aveva due lead in tutto,
    entrambi awareness, e la tabella era una colonna di zeri che non faceva vedere nessuna
-   differenza fra le due famiglie). Si parte percio' dall'ultimo mese chiuso che ha dei lead,
+   differenza fra le famiglie). Si parte percio' dall'ultimo mese chiuso che ha dei lead,
    una volta sola, al primo disegno con i dati: dopo comanda chi clicca i chip. */
 var incCampMesiScelti = false;
 function incCampMeseUtile() {
@@ -4157,7 +4158,7 @@ function renderIncassiCamp() {
     renderIncassiCampElenco([]);   // niente pivot, niente elenco: non si lascia in piedi una lista vecchia
     return;
   }
-  var tipi = (INC && INC.campTipi) || [{ k: "leadgen", t: "Campagne lead gen" }, { k: "aware", t: "Campagne awareness" }, { k: "altro", t: "Altro" }];
+  var tipi = (INC && INC.campTipi) || [{ k: "leadgen", t: "Campagne lead gen" }, { k: "aware", t: "Campagne awareness" }, { k: "email", t: "ActiveCampaign" }, { k: "altri", t: "Altri canali" }];
   var uno = incCampMesi.length === 1, m0 = incCampMesi[0];
 
   /* I Lead totali del periodo scelto sono il denominatore della % sui lead, come nell'altra
@@ -4213,7 +4214,7 @@ function renderIncassiCamp() {
   });
   renderIncassiCampElenco(tipi);
 }
-/* Le campagne vere dietro le due colonne, coi loro nomi. E' la prova del nove della
+/* Le campagne vere dietro le colonne, coi loro nomi. E' la prova del nove della
    classificazione: se una riga sta nella famiglia sbagliata si vede qui, non nei totali. */
 function renderIncassiCampElenco(tipi) {
   var el = document.getElementById("incCampElenco"); if (!el) return;
@@ -4231,7 +4232,10 @@ function renderIncassiCampElenco(tipi) {
   var tot = lista.reduce(function (s2, c) { return s2 + c.n; }, 0);
   var h = '<thead><tr><th class="voce">Campagna</th><th>Famiglia</th><th>Lead</th><th>% sui lead</th></tr></thead><tbody>';
   lista.forEach(function (c) {
-    var col = c.tipo === "aware" ? "var(--accent)" : (c.tipo === "leadgen" ? "var(--good)" : "var(--warn)");
+    /* Un colore per famiglia, gli stessi quattro di campTipi. "Altri canali" resta spento di
+       proposito: non e' un canale, e' il cassetto di quello che nessuna regola riconosce. */
+    var COL = { aware: "var(--accent)", leadgen: "var(--good)", email: "var(--warn)", altri: "var(--muted)" };
+    var col = COL[c.tipo] || "var(--muted)";
     h += '<tr><td class="voce" title="' + esc(c.dettaglio) + '" style="max-width:420px;white-space:normal;word-break:break-word;font-size:11.5px;line-height:1.35">' + esc(c.nome) + '</td>'
       + '<td style="color:' + col + ';font-weight:600">&#9679; ' + esc(nomi[c.tipo] || c.tipo) + '</td>'
       + '<td class="tnum">' + nf(c.n) + '</td>'

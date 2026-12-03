@@ -143,7 +143,7 @@ const iiFonti = ()=> `SELECT LeadSource s,COUNT(Id) t FROM Lead WHERE CALENDAR_Y
 const II_STATI = ['Nuovo', 'Attivo - Working'];
 const iiStati = ()=> `SELECT ${CM} m,Status s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY ${CM},Status`;
 
-/* ---------- Incassi Intelligenti: lead gen contro awareness ----------
+/* ---------- Incassi Intelligenti: le famiglie di campagna ----------
    Le campagne di Incassi Intelligenti sono di due famiglie: quelle che portano a una landing
    e chiedono i dati subito (lead gen) e quelle che regalano l'ebook in cambio del contatto
    (awareness). Si riconoscono dal nome: l'ebook e' un PDF e nel nome della campagna awareness
@@ -153,24 +153,37 @@ const iiStati = ()=> `SELECT ${CM} m,Status s,COUNT(Id) t FROM Lead WHERE CALEND
    in quella lead gen in utm_medium__c (il tracciamento li ha invertiti). Si guardano percio'
    tutti e cinque i campi insieme, come fa gia' il filtro di Incassi Intelligenti: cosi' la
    regola regge anche se l'inversione viene corretta.
-   L'ordine conta: prima l'ebook, perche' e' il segno distintivo, poi la lead gen. Quello che
-   non e' ne' l'uno ne' l'altro finisce in "Altro" e si vede: oggi ci sta il contatto arrivato
-   dal link di una mail ActiveCampaign, che non e' una campagna pubblicitaria e non va contato
-   come lead gen. Un nome nuovo che nessuna delle due regole riconosce va li' dentro - visibile,
-   da classificare - invece di essere messo in silenzio nella colonna sbagliata. */
+   Le famiglie sono quattro, non due. Oltre alle due di pubblicita' c'e' ActiveCampaign: il
+   contatto che arriva dal link di una mail (utm_source=activecampaign) non e' una campagna
+   pubblicitaria e non va contato ne' come lead gen ne' come awareness, ma e' un canale suo e
+   merita una colonna, non il cassetto del resto. Tutto quello che non e' nessuna delle tre
+   finisce in "Altri canali" e si vede: un nome nuovo che nessuna regola riconosce va li'
+   dentro - visibile, da classificare - invece di essere messo in silenzio nella colonna
+   sbagliata.
+   L'ordine conta, e ActiveCampaign viene prima delle altre due: la mail si riconosce dalla
+   sorgente, che e' il canale, mentre awareness e lead gen si riconoscono dal nome della
+   campagna. Una mail che porta l'ebook ha "PDF" nel testo ma resta una mail, non un'inserzione
+   awareness. Poi l'ebook, che e' il segno distintivo della awareness, e per ultima la lead gen. */
 const II_CAMP_CAMPI = ['LeadSource','utm_source__c','utm_medium__c','utm_campaign__c','utm_content__c'];
 const II_AWARE   = /\bpdf\b|e-?book|lead\s*magnet/i;
 const II_LEADGEN = /landing|lead\s*gen|leadgen|lead\s*ads|leadads|instant\s*form|lead\s*form|modul[oi]/i;
+/* Solo ActiveCampaign, in tutte le grafie che il tracciamento usa in giro: attaccato, con lo
+   spazio, col trattino, con l'underscore. Niente "email" o "newsletter" in generale: la colonna
+   si chiama ActiveCampaign e deve contenere quello, non un'altra mail qualsiasi che finirebbe
+   sotto un'etichetta falsa. Un canale mail nuovo atterra in Altri canali, dove si vede. */
+const II_EMAIL   = /active\s*[-_]?\s*campaign/i;
 const II_TIPI = [
   { k:'leadgen', t:'Campagne lead gen' },
   { k:'aware',   t:'Campagne awareness' },
-  { k:'altro',   t:'Altro' }
+  { k:'email',   t:'ActiveCampaign' },
+  { k:'altri',   t:'Altri canali' }
 ];
 const iiTipoCamp = (r)=>{
   const testo = II_CAMP_CAMPI.map((_f,k)=>String(r['c'+k]||'')).join(' | ');
+  if (II_EMAIL.test(testo))   return 'email';
   if (II_AWARE.test(testo))   return 'aware';
   if (II_LEADGEN.test(testo)) return 'leadgen';
-  return 'altro';
+  return 'altri';
 };
 /* Le stesse voci del funnel, ma raggruppate anche per i cinque campi della campagna. Le righe
    che tornano sono una manciata (le campagne sono tre), quindi si classifica qui invece di
@@ -189,7 +202,7 @@ const iiGrpStatoCamp = ()=>{
 /* Da righe (mese, campi campagna, conteggio) a tre serie da dodici mesi, una per famiglia.
    I mesi futuri restano null, i mesi gia' passati senza righe vanno a zero: la differenza fra
    "non e' ancora successo" e "nessuno". */
-/* L'elenco delle campagne vere dietro le due colonne. Senza questo la vista dice "17 awareness
+/* L'elenco delle campagne vere dietro le colonne. Senza questo la vista dice "17 awareness
    e 12 lead gen" e bisogna fidarsi: con i nomi davanti si controlla che la riga sia finita nella
    famiglia giusta, e si vede subito se una campagna nuova e' atterrata in Altro.
    Il nome non sta in un campo fisso (il tracciamento ha invertito medium e campaign), quindi si
