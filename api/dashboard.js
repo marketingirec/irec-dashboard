@@ -44,8 +44,10 @@ const NON_II = ' AND ' + II_CAMPI.map(c =>
    tutti e tre i prodotti (Entry, Value, Premium) e nient'altro - meglio del nome, che prenderebbe
    anche un prodotto battezzato male. La clausola vale solo sulle Opportunity: i Lead non hanno
    righe prodotto, per loro resta la sola provenienza (NON_II). */
-const II_FAMILY = 'IREC / Incassi Intelligenti';
-const NON_II_PROD = ` AND Id NOT IN (SELECT OpportunityId FROM OpportunityLineItem WHERE Product2.Family='${II_FAMILY}')`;
+const II_FAMILY   = 'IREC / Incassi Intelligenti';
+const II_PROD_SUB = `(SELECT OpportunityId FROM OpportunityLineItem WHERE Product2.Family='${II_FAMILY}')`;
+const II_PROD_IN  = `Id IN ${II_PROD_SUB}`;        // per tenerle DENTRO Incassi
+const NON_II_PROD = ` AND Id NOT IN ${II_PROD_SUB}`;  // per tenerle FUORI da IREC
 
 const LB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NON_II;
 const OB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(CloseDate)=" + YEAR + NON_II + NON_II_PROD;
@@ -97,12 +99,35 @@ const srcGrp   = (i,m,by)=>{
    giuste e se ne sta perdendo qualcuna.
    Le voci sono cinque e non otto: lead, MQL, SQL, Trattative, Chiuso-Vinto, cioe' le posizioni
    0,4,5,6,7 del funnel generale, con gli stessi identici criteri (si riusa VW[i].extra). */
+/* Sulle Opportunity il filtro e' piu' largo che sui Lead: oltre alla provenienza vale il
+   prodotto venduto. Un'opportunity che vende Incassi Intelligenti e' di Incassi anche se il
+   contatto e' arrivato da altro - un cliente gia' nostro, un partner, il passaparola - e nel
+   2026 sono nove, e otto si riconoscono solo cosi': la nona, quella del link ActiveCampaign,
+   ha gia' 'incassi_intelligenti' in utm_campaign e passava di suo (per questo le grafie col
+   trattino basso nei pattern non sono un dettaglio).
+   E' un OR, quindi chi soddisfa tutte e due le condizioni resta contato una volta sola.
+   Sui Lead la regola non esiste e non puo' esistere: un Lead non ha righe prodotto.
+   Conseguenza da tenere a mente leggendo la tabella: queste opportunity non hanno un lead
+   dentro i Lead totali di Incassi, percio' la "% sui lead" delle voci Opportunity e' calcolata
+   su un denominatore che non le comprende. E' scritto anche nella pagina.
+   Perche' un elenco di Id e non il semi-join: Salesforce rifiuta un "Id IN (SELECT ...)" dentro
+   un OR ("Semi join sub-selects are only allowed at the top level WHERE expressions"), e qui
+   serve proprio un OR. Gli Id si leggono percio' una volta sola per richiesta e si scrivono
+   nella clausola. Sono nove nel 2026; il tetto di 500 tiene la query lontana dal limite di
+   lunghezza di SOQL con larghissimo margine, e se un giorno lo si superasse si vedrebbe come
+   una voce che smette di crescere, non come un errore muto. */
+const II_PROD_MAX = 500;
+const iiProdIds = ()=> `SELECT Id FROM Opportunity WHERE CALENDAR_YEAR(CloseDate)=${YEAR} AND ${II_PROD_IN} LIMIT ${II_PROD_MAX}`;
+const iiWOpp = (ids)=> (ids && ids.length)
+  ? `(${II_W} OR Id IN ('${ids.join("','")}'))`
+  : `(${II_W})`;
+
 const II_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:6, v:'Trattative' },{ i:7, v:'Chiuso vinto \u00b7 trial attivato con contratto' }];
-const iiGrp = (i)=>{
+const iiGrp = (i, idsProd)=>{
   const lead = VW[i].o==='Lead';
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
   const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
-  return `SELECT ${g} m,COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${II_W} GROUP BY ${g}`;
+  return `SELECT ${g} m,COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g}`;
 };
 const iiFonti = ()=> `SELECT LeadSource s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50`;
 /* Di cui, sui Lead totali: in che stato sta il lead adesso. "Nuovo" e' quello che nessuno ha
@@ -150,12 +175,12 @@ const iiTipoCamp = (r)=>{
 /* Le stesse voci del funnel, ma raggruppate anche per i cinque campi della campagna. Le righe
    che tornano sono una manciata (le campagne sono tre), quindi si classifica qui invece di
    chiedere a Salesforce una query per famiglia. */
-const iiGrpCamp = (i)=>{
+const iiGrpCamp = (i, idsProd)=>{
   const lead = VW[i].o==='Lead';
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
   const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
   const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
-  return `SELECT ${g} m,${campi},COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${II_W} GROUP BY ${g},${II_CAMP_CAMPI.join(',')}`;
+  return `SELECT ${g} m,${campi},COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g},${II_CAMP_CAMPI.join(',')}`;
 };
 const iiGrpStatoCamp = ()=>{
   const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
@@ -415,9 +440,15 @@ export default async function handler(req, res){
 
     // vista "incassi" (?view=incassi): funnel a 5 voci di Incassi Intelligenti, mese per mese
     if((req.query.view||'')==='incassi'){
+      /* Gli Id delle opportunity riconosciute dal prodotto: una lettura sola, riusata da tutte
+         le voci Opportunity e dallo split per campagna. Se fallisce si prosegue con la sola
+         provenienza invece di far cadere la vista: si perdono quelle righe, non la pagina. */
+      let idsProd=[];
+      try{ idsProd = (await soql(ctx, iiProdIds())).map(r=>r.Id).filter(Boolean); }catch(_e){ idsProd=[]; }
+
       const voci=[];
       for(const v of II_VOCI){
-        const recs = await soql(ctx, iiGrp(v.i));
+        const recs = await soql(ctx, iiGrp(v.i, idsProd));
         voci.push({ v:v.v, data: buildMonthly(recs,'t',curM) });
         /* Subito sotto i Lead totali, il loro di cui per stato. Sta qui e non in fondo
            perche' una riga "di cui" lontana dalla riga di cui parla non si legge. */
@@ -445,7 +476,7 @@ export default async function handler(req, res){
       try{
         const perStatoCamp = await soql(ctx, iiGrpStatoCamp());
         for(const v of II_VOCI){
-          const recs = await soql(ctx, iiGrpCamp(v.i));
+          const recs = await soql(ctx, iiGrpCamp(v.i, idsProd));
           campagne.push({ v:v.v, tipi: iiPerTipo(recs, curM) });
           if(v.i===0) campElenco = iiElencoCamp(recs, curM);   // le campagne dietro i Lead totali
           if(v.i===0){
