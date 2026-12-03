@@ -195,5 +195,11 @@ pagina mette insieme Salesforce e Shopify **nella forma del foglio COMPENSI 2026
   non sceglie.
 - **Rintraccio online e finestra 60 giorni**: per il mese appena chiuso va bene; per un mese
   piu' vecchio Shopify non consegna gli ordini e la pagina lo **dice**, invece di mostrare zero.
+- In fondo alla pagina c'e' il **collegamento al foglio COMPENSI 2026**
+  (`1ntcK7mIdzdVSw8uuYGwTZZGVWaCWsrNmIGXu3snvE2g`, scheda `gid=568313146`). E' un link `/edit`:
+  chiede comunque l'accesso Google, non e' una pubblicazione sul web come i CSV di
+  `DISDETTE_CSV_URL` e `BO_PRATICHE_CSV_URL`, che infatti stanno nelle variabili d'ambiente e
+  non nel repo. Se un giorno quel foglio venisse pubblicato in CSV, il link andrebbe spostato
+  in una variabile d'ambiente come gli altri.
 - Provata il 3/12/2026 su mock coi record veri di novembre (76 righe, 23 FE + 50 no FE + 3
   pending): il TOT OFFLINE di Massimo torna **4.832,25**, identico al foglio.
