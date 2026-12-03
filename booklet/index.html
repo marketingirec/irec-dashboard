@@ -504,8 +504,8 @@ function fmt(v,r,campo){
   if(r.pct)return (v*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%";
   // MER e ROAS con due decimali, come nel foglio (formato 0,00%)
   if(haParola(r.kpi,"mer|roas"))return (v*100).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
-  if(r.eur)return "&euro; "+v.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});
-  return v.toLocaleString("it-IT",{maximumFractionDigits:2});
+  if(r.eur)return "&euro; "+v.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});
+  return v.toLocaleString("it-IT",{maximumFractionDigits:2,useGrouping:"always"});
 }
 /* Lo scostamento si legge su due righe, come nel booklet, che per ogni mese ha sia
    "Scostamento" sia "% Scostamento": sopra la differenza nell'unita' della riga (euro, pezzi,
@@ -522,8 +522,8 @@ function deltaComp(a,b,r){
   var dif=a-b, cl=classeDelta(dif,r), seg=(dif>0?"+":"");
   var ass;
   if(r.pct||haParola(r.kpi,"mer|roas"))ass=seg+(dif*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"pp";
-  else if(r.eur)ass=seg+"&euro;\u00A0"+dif.toLocaleString("it-IT",{maximumFractionDigits:0});
-  else ass=seg+dif.toLocaleString("it-IT",{maximumFractionDigits:1});
+  else if(r.eur)ass=seg+"&euro;\u00A0"+dif.toLocaleString("it-IT",{maximumFractionDigits:0,useGrouping:"always"});
+  else ass=seg+dif.toLocaleString("it-IT",{maximumFractionDigits:1,useGrouping:"always"});
   var rel=(b===0)?"":" "+((dif>0?"+":"")+(dif/Math.abs(b)*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%");
   return '<span class="'+cl+'" style="display:block">'+ass+'</span>'
         +(rel?'<span class="'+cl+'" style="display:block;opacity:.75">'+rel.trim()+'</span>':'');
@@ -533,7 +533,7 @@ function deltaComp(a,b,r){
    resta nelle altre viste e nel Full Funnel. */
 function fmtComp(v,r,campo){
   if(v==null||(campo.indexOf("act")===0&&v===0))return '<span class="muted">&mdash;</span>';
-  if(r.eur&&!r.pct)return "&euro; "+v.toLocaleString("it-IT",{maximumFractionDigits:0});
+  if(r.eur&&!r.pct)return "&euro; "+v.toLocaleString("it-IT",{maximumFractionDigits:0,useGrouping:"always"});
   return fmt(v,r,campo);
 }
 function delta(a,b,r,stessaUnita){
@@ -542,8 +542,8 @@ function delta(a,b,r,stessaUnita){
   var ass;
   if(haParola(r.kpi,"mer|roas"))ass=seg+(dif*100).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+"pp";
   else if(r.pct)ass=seg+(dif*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"pp";
-  else if(r.eur)ass=seg+"&euro;\u00A0"+dif.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});
-  else ass=seg+dif.toLocaleString("it-IT",{maximumFractionDigits:2});
+  else if(r.eur)ass=seg+"&euro;\u00A0"+dif.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});
+  else ass=seg+dif.toLocaleString("it-IT",{maximumFractionDigits:2,useGrouping:"always"});
   var rel=(b===0)?"&mdash;"
     :((dif>0?"+":"")+(dif/Math.abs(b)*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%");
   return '<span class="dcell '+cl+'"><span>'+ass+'</span><span class="d2">'+rel+'</span></span>';
@@ -947,7 +947,7 @@ var MOT_ORDINE=[["% bassa recuperato","% bassa recuperato"],["nessun recupero","
 function disdAnno(y){var D=DATI&&DATI.disdette; return (D&&D.anni&&D.anni[y])||null;}
 function disdTot(a){ if(!a||!a.mesi)return null; var s=null;
   a.mesi.forEach(function(v){ if(v!=null)s=(s||0)+v; }); return s; }
-function nInt(v){return v==null?'<span class="muted">&mdash;</span>':v.toLocaleString("it-IT");}
+function nInt(v){return v==null?'<span class="muted">&mdash;</span>':v.toLocaleString("it-IT",{useGrouping:"always"});}
 function nPct(v){return v==null?'<span class="muted">&mdash;</span>':(v*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%";}
 function disdFonte(){
   var D=DATI&&DATI.disdette; if(!D)return "";
