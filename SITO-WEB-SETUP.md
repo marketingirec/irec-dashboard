@@ -54,34 +54,43 @@ Questo repository è **pubblico**: non va committato nulla che contenga risposte
 
 ---
 
-## 2. GA4 — `GA4_REFRESH_TOKEN` (15 minuti)
+## 2. GA4 — `GA4_SA_JSON` (15 minuti)
 
-La property è già configurata nel codice: **irec.it – GA4**, `262329689`
-(account `216069018`). Anche il client OAuth c'è già: `api/ga4.js` riusa
-`GOOGLE_ADS_CLIENT_ID` e `GOOGLE_ADS_CLIENT_SECRET`, che sono dello stesso progetto Google
-Cloud. **L'unico valore nuovo da procurare è il refresh token.**
+La property è già cablata nel codice: **irec.it – GA4**, `262329689` (account `216069018`).
+Serve solo dare alla dashboard un modo di leggerla.
 
-1. **Abilita l'API.** console.cloud.google.com → stesso progetto usato per Google Ads →
-   **API e servizi → Libreria** → cerca **Google Analytics Data API** → **Abilita**.
-2. **Genera il refresh token.** developers.google.com/oauthplayground
-   - ⚙️ in alto a destra → spunta **Use your own OAuth credentials** → incolla **Client ID** e
-     **Client Secret** (gli stessi di Google Ads).
-   - In *Input your own scopes* (Step 1) incolla:
-     `https://www.googleapis.com/auth/analytics.readonly`
-   - **Authorize APIs** → accedi con l'account Google che vede la property GA4.
-   - **Step 2 → Exchange authorization code for tokens** → copia il **Refresh token**.
-3. Su Vercel: `GA4_REFRESH_TOKEN` = quel valore. Poi **Redeploy**.
+> **Perché un service account e non l'OAuth Playground.** Il primo giro di questo documento
+> diceva di riusare il client OAuth di Google Ads. Non è percorribile: con l'account
+> `i.baldassi@irec.it` esiste **un solo progetto Google Cloud** ("My First Project") e **non
+> contiene nessun client OAuth** — quelli di Google Ads sono stati creati altrove, o da un altro
+> account. Il service account si crea nel progetto che hai, non ha schermata di consenso da
+> configurare e **non scade**. (Un refresh token su una schermata di consenso in *Testing* scade
+> invece dopo sette giorni: è l'opposto di quello che diceva la nota del setup di Google Ads.)
 
-> Come per Google Ads: perché il refresh token non scada, la schermata consenso può restare in
-> *Testing* con te come test user.
+1. **Abilita l'API.** console.cloud.google.com → progetto **My First Project** →
+   *API e servizi → Libreria* → cerca **Google Analytics Data API** → **Abilita**.
+2. **Crea il service account.** *IAM e amministrazione → Account di servizio → Crea account di
+   servizio*. Nome: `dashboard-ga4`. **Non serve assegnargli nessun ruolo** sul progetto: i
+   permessi glieli dà GA4 al passo 3. Crea.
+3. **Scarica la chiave.** Apri l'account appena creato → scheda **Chiavi** → *Aggiungi chiave →
+   Crea nuova chiave → **JSON*** → si scarica un file. Dentro c'è un'email tipo
+   `dashboard-ga4@my-first-project-....iam.gserviceaccount.com`: copiala.
+4. **Dai accesso alla property.** analytics.google.com → property **irec.it – GA4** →
+   *Amministrazione → Gestione dell'accesso alla proprietà* → **+** → incolla quell'email →
+   ruolo **Visualizzatore** → togli la spunta "Invia notifica via email" → Aggiungi.
+5. **Vercel.** `GA4_SA_JSON` = il **contenuto intero** del file json (apri il file, seleziona
+   tutto, copia). Save → **Redeploy**.
+
+Il file json è una credenziale: non va committato, non va mandato in chat, non va lasciato in
+Download. Dopo averlo incollato su Vercel, cancellalo.
 
 ### Variabili facoltative
 | Variabile | A cosa serve |
 |---|---|
 | `GA4_PROPERTY_ID` | per puntare a un'altra property (default `262329689`) |
-| `GA4_CLIENT_ID` / `GA4_CLIENT_SECRET` | solo se si vuole un client OAuth separato da Google Ads |
 | `GA4_EVENTI_LEAD` | elenco separato da virgole. Default: `richiesta_form,clic_mail,clic_tel` |
 | `GA4_EVENTI_MICRO` | default: `quiz_start,recuperometro_loaded,file_download` |
+| `GA4_REFRESH_TOKEN` + `GA4_CLIENT_ID` + `GA4_CLIENT_SECRET` | alternativa al service account, se un giorno si ha un client OAuth pronto |
 
 ### Perché gli eventi sono scritti a mano e non indovinati
 Gli eventi chiave della property sono `clic_mail`, `clic_tel`, `richiesta_form` (più `purchase`,
@@ -93,7 +102,12 @@ presi **uno su tre** — `clic_mail` e `clic_tel` non assomigliano a "lead". Per
 stanno su una riga separata. Sommati ai contatti darebbero un numero gonfio, e quel numero poi
 qualcuno lo usa per decidere.
 
----
+### Strade già provate e scartate
+- **Connettore Supermetrics.** Si autentica, elenca property e campi, ma **ogni query sui dati
+  viene rifiutata**: il trial del team è scaduto il 21/08/2026. E comunque un connettore vive
+  nella conversazione, non su Vercel: la dashboard non lo raggiungerebbe.
+- **OAuth Playground con il client di Google Ads.** Il client non è nel progetto Cloud
+  raggiungibile da questo account (vedi sopra).
 
 ## Una cosa da sistemare a monte (non è un problema della dashboard)
 

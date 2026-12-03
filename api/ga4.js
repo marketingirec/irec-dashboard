@@ -4,10 +4,22 @@
 // secret si riusano da GOOGLE_ADS_* (stesso progetto Google Cloud): l'unico valore nuovo da
 // mettere su Vercel e' GA4_REFRESH_TOKEN, generato con lo scope analytics.readonly.
 // Se manca, l'endpoint risponde 200 con { error } e la scheda lo dice invece di sparire.
+import crypto from 'crypto';
+
 const PROP   = (process.env.GA4_PROPERTY_ID || '262329689').replace(/^properties\//, '');
+/* Due modi di autenticarsi, in ordine di preferenza.
+   1) SERVICE ACCOUNT (GA4_SA_JSON): la chiave json scaricata da Google Cloud, incollata
+      intera. E' la via buona: non scade, non ha schermata di consenso da configurare e vive
+      nel progetto Cloud di chi la crea. Basta aggiungere l'email del service account come
+      Visualizzatore sulla property GA4.
+   2) REFRESH TOKEN (GA4_REFRESH_TOKEN) con un client OAuth: resta come alternativa per chi ha
+      gia' un client pronto. Richiede pero' una schermata di consenso configurata, e se resta
+      in "Testing" il refresh token scade dopo sette giorni. */
+const SA_RAW = process.env.GA4_SA_JSON;
 const CID    = process.env.GA4_CLIENT_ID     || process.env.GOOGLE_ADS_CLIENT_ID;
 const SEC    = process.env.GA4_CLIENT_SECRET || process.env.GOOGLE_ADS_CLIENT_SECRET;
 const REF    = process.env.GA4_REFRESH_TOKEN;
+const SCOPE  = 'https://www.googleapis.com/auth/analytics.readonly';
 /* Quali eventi contano come contatto dal sito. Non e' un'euristica sui nomi: sono i tre eventi
    chiave che irec.it manda davvero, letti dalla property il 03/12/2026. Indovinare dal nome
    qui sbaglierebbe, perche' clic_mail e clic_tel non assomigliano a "lead" e verrebbero persi.
@@ -25,7 +37,33 @@ const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 const num = (v) => { const x = parseFloat(v); return isFinite(x) ? x : 0; };
 const zeri = () => new Array(12).fill(0);
 
-async function token() {
+const b64url = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/* Stessa firma JWT che il progetto usa gia' per Salesforce, solo con il pubblico di Google.
+   La private_key del json arriva con i ritorni a capo come "\n" letterali quando passa da una
+   variabile d'ambiente: vanno rimessi, altrimenti crypto non riconosce la chiave. */
+async function tokenSA() {
+  let sa;
+  try { sa = JSON.parse(SA_RAW); }
+  catch (e) { throw new Error('GA4_SA_JSON non e\' un json valido'); }
+  if (!sa.client_email || !sa.private_key) throw new Error('GA4_SA_JSON senza client_email o private_key');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const pay  = b64url(JSON.stringify({ iss: sa.client_email, scope: SCOPE,
+    aud: 'https://oauth2.googleapis.com/token', exp: now + 3600, iat: now }));
+  const input = head + '.' + pay;
+  const s = crypto.createSign('RSA-SHA256'); s.update(input); s.end();
+  const jwt = input + '.' + b64url(s.sign(String(sa.private_key).replace(/\\n/g, '\n')));
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error('Google (service account): ' + (j.error_description || j.error || r.status));
+  return j.access_token;
+}
+
+async function tokenRefresh() {
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: CID, client_secret: SEC, refresh_token: REF, grant_type: 'refresh_token' })
@@ -34,6 +72,8 @@ async function token() {
   if (!r.ok) throw new Error('Google OAuth: ' + (j.error_description || j.error || r.status));
   return j.access_token;
 }
+
+const token = () => (SA_RAW ? tokenSA() : tokenRefresh());
 
 async function report(tk, body) {
   const r = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${PROP}:runReport`, {
@@ -62,8 +102,9 @@ const eMicro = (n) => EV_MICRO.indexOf(n) >= 0;
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!CID || !SEC) return res.status(200).json({ error: 'Client OAuth Google non configurato' });
-  if (!REF) return res.status(200).json({ error: 'GA4_REFRESH_TOKEN mancante: serve un refresh token con scope analytics.readonly' });
+  if (!SA_RAW && !(CID && SEC && REF)) {
+    return res.status(200).json({ error: 'GA4_SA_JSON mancante: serve la chiave json di un service account con accesso in lettura alla property' });
+  }
 
   const Y = parseInt(req.query && req.query.year, 10) || new Date().getFullYear();
   const oggi = new Date().toISOString().slice(0, 10);

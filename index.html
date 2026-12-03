@@ -3941,9 +3941,10 @@ function renderSito(){
   if(!SITO_G){
     hTop+=sitoCarta("Traffico del sito &mdash; irec.it","fonte GA4",
       sitoAvviso("<b>Non disponibile.</b> "+esc(sitoErrG||"fonte non raggiungibile")
-        +"<br>Serve <code>GA4_REFRESH_TOKEN</code> su Vercel: un refresh token con scope "
-        +"<code>analytics.readonly</code>, generato dall'OAuth Playground con lo stesso Client ID "
-        +"e Client Secret gia' usati per Google Ads. Il resto (client, property) e' gia' configurato."));
+        +"<br>Serve <code>GA4_SA_JSON</code> su Vercel: la chiave json di un <b>service account</b> "
+        +"Google Cloud, incollata intera, con l\u0027email del service account aggiunta come "
+        +"<b>Visualizzatore</b> sulla property GA4. Property e lettura sono gia' configurate nel codice. "
+        +"Il procedimento e' in <code>SITO-WEB-SETUP.md</code>."));
   }else{
     var g=SITO_G,m=g.mesi||{},rt="";
     rt+=sitoRiga("Sessioni",m.sessioni);
