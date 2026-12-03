@@ -42,8 +42,17 @@ const CANALI = [
   { c: 'email',     re: /activecampaign|mailchimp|brevo|sendinblue|newsletter|\bdem\b|\bemail\b|\bmail\b/i },
   { c: 'organico',  re: /google|bing|duckduckgo|ecosia|yahoo|brave|chatgpt|openai|searchgpt|perplexity|copilot|gemini|claude|you\.com|organic|\bseo\b/i }
 ];
-/* Nessun utm_source = nessuna campagna dietro: e' il sito che ha lavorato. */
-const canaleDi = (src) => (!src ? 'organico' : ((CANALI.find((x) => x.re.test(src)) || {}).c || 'altro'));
+const quale = (t) => ((CANALI.find((x) => x.re.test(t)) || {}).c || 'altro');
+/* Organico vuol dire "nessuno l'ha mandato qui": quindi NESSUN utm, non solo nessun
+   utm_source. Guardare la sola sorgente non basta e si e' visto: i lead del webinar APN
+   arrivavano con utm_campaign=apn e la sorgente vuota, e finivano a referto come organici.
+   Se c'e' anche un solo UTM, dietro c'e' qualcosa di taggato, e non e' il sito. */
+function canaleDi(u) {
+  const src = norm(u.utm_source);
+  if (src) return quale(src);
+  const resto = (norm(u.utm_medium) + ' ' + norm(u.utm_campaign)).trim();
+  return resto ? quale(resto) : 'organico';
+}
 const ETICHETTA = { organico: 'Organico e diretto', pagamento: 'Campagne a pagamento', email: 'Email e CRM', altro: 'Altre sorgenti taggate' };
 
 async function tally(path) {
@@ -139,7 +148,7 @@ export default async function handler(req, res) {
         if (!isFinite(d.getTime()) || d.getUTCFullYear() !== Y) return;
         const m = d.getUTCMonth();
         const u = utmDi(s);
-        const can = canaleDi(u.utm_source);
+        const can = canaleDi(u);
 
         totTutti++; perCanale[can].n++;
         /* Il modulo conta tutte le sue risposte: serve a far quadrare il totale con Tally.
@@ -149,7 +158,9 @@ export default async function handler(req, res) {
 
         totLead++; mesiLead[m]++;
         perProd[prod].n++; perProd[prod].mesi[m]++;
-        if (!u.utm_source) senzaUtm++;
+        /* Nessun UTM di nessun tipo: dopo la correzione qui sopra e' l'unico modo di finire
+           nell'organico senza essere un motore di ricerca. */
+        if (!u.utm_source && !u.utm_medium && !u.utm_campaign) senzaUtm++;
 
         /* Chiave sulla terna, non sulla sola sorgente: "google / organic" e "google / referral"
            sono due strade diverse e sommarle nasconderebbe quale delle due lavora. Dove l'UTM
