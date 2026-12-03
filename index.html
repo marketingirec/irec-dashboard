@@ -930,6 +930,7 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
       </div>
       <div class="card-b scroll"><table id="incTable"></table></div>
       <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
+        La prima riga, <b>Budget ADV investito</b>, e l&rsquo;ultima, <b>Venduto</b>, sono in <b>euro</b> e non si contano come le altre: sopra c&rsquo;&egrave; quello che si &egrave; speso per far partire il funnel (<b>Meta</b>, solo le campagne con &ldquo;Incassi Intelligenti&rdquo; nel nome, non tutto l&rsquo;account), sotto il valore dei <b>chiusi vinti e pending</b> di quel mese. Il mese del venduto &egrave; quello della <b>CloseDate</b>, non quello dei lead: un contratto chiuso a maggio sta a maggio anche se il lead non c&rsquo;entra. Incassi non ha campagne <b>Google</b>, quindi non c&rsquo;&egrave; una riga Google: una riga a zero farebbe credere che ci siano campagne ferme. &middot;
         Le due righe <b>di cui</b> sotto i Lead totali dicono in che stato sta il lead <b>adesso</b>: <b>Nuovo</b> &egrave; quello che nessuno ha ancora preso in mano, <b>Attivo&nbsp;&ndash;&nbsp;Working</b> quello che un operatore sta lavorando. Insieme sono la <b>coda ancora aperta</b> su quel mese, e <b>non fanno il totale</b>: gli altri lead sono gi&agrave; a un esito (Convertito, Chiuso&nbsp;&ndash;&nbsp;Scartato, Scartato, Non Risponde) e non si contano qui. Essendo lo stato di oggi, questi due numeri <b>calano da soli</b> col passare dei giorni: un lead di ottobre lavorato stasera domani non &egrave; pi&ugrave; Nuovo. Il mese resta quello della <b>compilazione del questionario</b>, come per i Lead totali.
       </p>
     </div>
@@ -975,9 +976,12 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
     <div class="card">
       <div class="card-h">
         <h2>Da dove arrivano</h2>
-        <span class="hint">Sorgenti intercettate dal filtro, sui lead dell&rsquo;anno</span>
+        <span class="hint">Sorgenti intercettate dal filtro, mese per mese</span>
       </div>
       <div class="card-b scroll"><table id="incFonti"></table></div>
+      <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
+        Non &egrave; un KPI: serve a controllare a occhio che il filtro stia prendendo le cose giuste. La riga <b>Totale</b> &egrave; per costruzione la stessa riga <b>Lead totali</b> della tab <b>Funnel</b>, mese per mese &mdash; sono la stessa query, raggruppata una volta per sorgente e una per mese. Se i due numeri non coincidono, c&rsquo;&egrave; un problema da segnalare. La colonna <b>Tot</b> &egrave; l&rsquo;anno intero, ed &egrave; l&rsquo;unica cifra d&rsquo;anno di questa dashboard: tutto il resto &egrave; mensile.
+      </p>
     </div>
     </div>
   </div>
@@ -1004,7 +1008,9 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
           <tr><td class="voce">Pagante al 31&deg; giorno</td><td>&mdash; &middot; scritto a mano</td><td><b>Non arriva da Salesforce.</b> Il trial che al trentunesimo giorno diventa pagante &egrave; l&rsquo;unico passo del funnel che si decide fuori dal CRM, quindi la riga &egrave; <b>scrivibile a mano</b>, una casella per mese, nella tabella del funnel. Quello che si scrive <b>resta sul browser di chi lo scrive</b>: finch&eacute; i numeri non vengono scritti nel codice, esistono su un computer solo.</td></tr>
           <tr><td class="voce">% sui lead</td><td>&mdash;</td><td>La voce divisa per i <b>Lead totali dello stesso mese</b>, non per la voce precedente: si legge &ldquo;di 100 lead, quanti arrivano fin qui&rdquo;.</td></tr>
           <tr><td class="voce">Budget</td><td>&mdash;</td><td><b>Non ancora definito.</b> La colonna c&rsquo;&egrave; ed &egrave; scrivibile, ma nasce vuota e quello che si scrive <b>resta sul browser di chi lo scrive</b>: non &egrave; un dato condiviso e non arriva da nessun forecast. Finch&eacute; &egrave; vuota, Delta N e Delta % restano a trattino.</td></tr>
-          <tr><td class="voce">Da dove arrivano</td><td>Lead &middot; <code>LeadSource</code></td><td>Le sorgenti dichiarate che il filtro ha intercettato, coi lead dell&rsquo;anno per ciascuna. Non &egrave; un KPI: serve a controllare a occhio che il filtro stia prendendo le cose giuste.</td></tr>
+          <tr><td class="voce">Budget ADV investito</td><td>Meta Marketing API &middot; <code>spend</code> per campagna</td><td>La spesa pubblicitaria delle <b>sole campagne di Incassi</b>: si prende la spesa <b>per campagna</b> e si tengono solo quelle con &ldquo;incassi intelligenti&rdquo; nel nome (nelle stesse quattro grafie del filtro sui lead). Le campagne di Incassi vivono <b>nello stesso account Meta di IREC</b>, quindi la spesa dell&rsquo;account non &egrave; la spesa di Incassi. Niente <b>Google Ads</b>: Incassi oggi non ha campagne Google, e una riga a zero farebbe credere che ci siano campagne ferme. Nella tab <b>Campagne</b> si spacca per famiglia classificando il <b>nome della campagna</b> con la stessa regola dei lead. Se la lettura fallisce la riga <b>sparisce</b> e il motivo compare in testa alla pagina: una riga vuota si leggerebbe &ldquo;non abbiamo speso&rdquo;.</td></tr>
+          <tr><td class="voce">Venduto &middot; valore dei chiusi vinti</td><td>Opportunity &middot; <code>SUM(Amount)</code></td><td>Il valore in euro delle stesse opportunity della riga <b>Chiuso vinto</b> (<code>Chiuso - Vinto</code> + <code>Chiuso - Pending</code>), ancorato alla <b>CloseDate</b> come tutte le voci Opportunity. Viaggia nella stessa query del conteggio, quindi non costa una chiamata in pi&ugrave;. Sulle voci aperte (MQL, SQL, Trattative) <b>non c&rsquo;&egrave;</b>, ed &egrave; una scelta: sommare gli importi di una trattativa aperta darebbe un venduto che non &egrave; ancora stato venduto. <b>Non ha la % sui lead</b>: degli euro non sono una quota di lead.</td></tr>
+          <tr><td class="voce">Da dove arrivano</td><td>Lead &middot; <code>LeadSource</code> &times; mese</td><td>Le sorgenti dichiarate che il filtro ha intercettato, <b>mese per mese</b> pi&ugrave; il totale d&rsquo;anno. Non &egrave; un KPI: serve a controllare a occhio che il filtro stia prendendo le cose giuste. La riga <b>Totale</b> &egrave; per costruzione la stessa riga <b>Lead totali</b> del funnel &mdash; stessa query, raggruppata una volta per sorgente e una per mese &mdash; quindi i due numeri <b>devono</b> coincidere mese per mese. Fino al 3/12/2026 questa tabella dava il <b>solo totale d&rsquo;anno</b>: era l&rsquo;unica cifra d&rsquo;anno in una dashboard fatta di mesi, e leggere 39 qui e 30 nella colonna di Novembre sembrava un errore.</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -1911,8 +1917,15 @@ function resetForecast(){BUDGET.general=forecastGrid();BUDGET.advBud=SPESA_BUD.s
 
 /* ---------- FORMAT ---------- */
 function nf(v){return v==null?"&mdash;":v.toLocaleString("it-IT");}
-function eur(v){return v==null?"&mdash;":"&euro; "+(+v).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});}
+/* useGrouping:"always" non e' pignoleria: it-IT di suo non mette il punto delle migliaia
+   sotto il 10.000, percio' senza di questo 4210,55 usciva senza separatore mentre 12.036,00
+   ce l'aveva, nella stessa colonna. */
+function eur(v){return v==null?"&mdash;":"&euro; "+(+v).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});}
 function pct(v){return v==null?"&mdash;":(v>0?"+":"")+v.toLocaleString("it-IT",{maximumFractionDigits:1})+"%";}
+/* Euro senza decimali, per le tabelle a dodici colonne dove "&euro; 1.788,00" non ci sta.
+   useGrouping:"always" non e' pignoleria: it-IT di suo non mette il punto delle migliaia
+   sotto il 10.000, e 1788 si leggerebbe senza separatore mentre 12.036 ce l'ha. */
+function eurK(v){return v==null?"&mdash;":"&euro;&nbsp;"+Math.round(+v).toLocaleString("it-IT",{useGrouping:"always"});}
 function num1(v){return v==null?"&mdash;":v.toLocaleString("it-IT",{maximumFractionDigits:1});}
 function ytd(arr){var s=0,any=false;for(var i=0;i<12;i++){if(arr[i]!=null){s+=arr[i];any=true;}}return any?s:null;}
 
@@ -3161,7 +3174,7 @@ function renderTaxonomyIREC(){
   var nt=document.getElementById("taxNT"); if(nt)nt.innerHTML=taxSplit(_NT).map(function(x){return '<li>'+x+'</li>';}).join("");
 }
 /* ---------- RENDER RF ---------- */
-function eur2(v){return v==null?"&mdash;":"&euro; "+v.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function eur2(v){return v==null?"&mdash;":"&euro; "+v.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});}
 function pctf(v){return v==null?"&mdash;":v.toLocaleString("it-IT",{maximumFractionDigits:2})+"%";}
 // span valuta ADV real RF editabile-al-clic (mostra importo formattato con centesimi; clic -> input)
 function rfCurSpan(val,k){return '<span class="rfcuredit tnum" role="button" tabindex="0" data-k="'+k+'" title="Clic per modificare" style="cursor:text;border-bottom:1px dashed var(--border)">'+eur2(val||0)+'</span>';}
@@ -4135,7 +4148,10 @@ function incCampInit() {
    una volta sola, al primo disegno con i dati: dopo comanda chi clicca i chip. */
 var incCampMesiScelti = false;
 function incCampMeseUtile() {
-  var r = ((INC && INC.campagne) || [])[0]; if (!r || !r.tipi) return null;
+  /* La riga Lead totali cercata per nome, non la prima: in testa ora c'e' il budget ADV, e un
+     mese in cui si e' speso senza portare lead sembrerebbe un mese buono. */
+  var r = null; ((INC && INC.campagne) || []).forEach(function (x) { if (!r && x.v === "Lead totali") r = x; });
+  if (!r || !r.tipi) return null;
   var lead = function (m) {
     var tot = 0;
     Object.keys(r.tipi).forEach(function (k) { var v = r.tipi[k] && r.tipi[k][m]; if (v != null) tot += v; });
@@ -4163,7 +4179,8 @@ function renderIncassiCamp() {
 
   /* I Lead totali del periodo scelto sono il denominatore della % sui lead, come nell'altra
      tabella: "di 100 lead, quanti arrivano fin qui". */
-  var primo = righe[0], base = null;
+  var primo = null; righe.forEach(function (r) { if (!primo && r.v === "Lead totali") primo = r; });
+  var base = null;
   if (primo) { var tot = 0, c = 0; tipi.forEach(function (x) { var v = incCampSomma(primo.tipi && primo.tipi[x.k]); if (v != null) { tot += v; c++; } }); base = c ? tot : null; }
 
   var h = '<thead><tr><th class="voce">Voce funnel</th>'
@@ -4182,11 +4199,11 @@ function renderIncassiCamp() {
     var b = r.sub ? null : (uno
       ? ((INC_BUD[r.v] && INC_BUD[r.v][m0] != null && INC_BUD[r.v][m0] !== "") ? +INC_BUD[r.v][m0] : null)
       : incCampSomma(INC_BUD[r.v] || []));
-    var pr = (real != null && base) ? real / base * 100 : null;
+    var pr = (!r.eur && real != null && base) ? real / base * 100 : null;
     var dN = (real != null && b != null) ? real - b : null;
     var dP = (real != null && b != null && b !== 0) ? (real - b) / b * 100 : null;
     var cls = dN == null ? "" : (dN >= 0 ? "cell g" : "cell b");
-    var cel = function (v) { return '<td class="tnum">' + (v == null ? '<span class="muted">&mdash;</span>' : nf(v)) + '</td>'; };
+    var cel = function (v) { return '<td class="tnum">' + (v == null ? '<span class="muted">&mdash;</span>' : (r.eur ? eurK(v) : nf(v))) + '</td>'; };
     /* Sulle righe "di cui" niente budget, come nella Dashboard: non si fa un forecast di
        quanti lead resteranno da lavorare. Con piu' mesi selezionati il budget e' una somma e
        non si tocca, altrimenti non si saprebbe su quale mese scrivere. */
@@ -4195,10 +4212,10 @@ function renderIncassiCamp() {
              : '<td class="tnum muted" title="Somma dei mesi selezionati: per modificarla seleziona un mese solo">' + (b == null ? '<span class="muted">&mdash;</span>' : nf(b)) + '</td>');
     h += '<tr><td class="voce"' + (r.sub ? ' style="padding-left:26px;font-weight:500;color:var(--muted)"' : '') + '>' + esc(r.v) + '</td>'
       + budCel
-      + '<td class="tnum" style="font-weight:700">' + (real == null ? '<span class="muted">&mdash;</span>' : nf(real)) + '</td>'
+      + '<td class="tnum" style="font-weight:700">' + (real == null ? '<span class="muted">&mdash;</span>' : (r.eur ? eurK(real) : nf(real))) + '</td>'
       + tipi.map(function (x) { return cel(per[x.k]); }).join("")
       + '<td class="tnum" style="color:var(--accent)">' + (pr == null ? '<span class="muted">&mdash;</span>' : pr.toLocaleString("it-IT", { maximumFractionDigits: 1 }) + "%") + '</td>'
-      + '<td class="tnum">' + (dN == null ? '<span class="muted">&mdash;</span>' : '<span class="' + cls + '">' + (dN > 0 ? "+" : "") + nf(dN) + '</span>') + '</td>'
+      + '<td class="tnum">' + (dN == null ? '<span class="muted">&mdash;</span>' : '<span class="' + cls + '">' + (dN > 0 ? "+" : "") + (r.eur ? eurK(dN) : nf(dN)) + '</span>') + '</td>'
       + '<td class="tnum">' + (dP == null ? '<span class="muted">&mdash;</span>' : '<span class="' + cls + '">' + pct(dP) + '</span>') + '</td></tr>';
   });
   el.innerHTML = h + '</tbody>';
@@ -4254,7 +4271,10 @@ function caricaIncassi(){
     .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
       if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
     .then(function(j){INC=j; INC_ERR=""; INC_INCORSO=false;
-      incStato(j.snapshot?("Aggiornato: "+j.snapshot):""); renderIncassi(); renderIncassiCamp();})
+      /* Se la spesa ADV non si e' potuta leggere la riga sparisce: senza un motivo scritto
+         sembrerebbe che non si sia speso niente, che e' tutta un'altra cosa. */
+      incStato((j.snapshot?("Aggiornato: "+j.snapshot):"")
+        + (j.advErr?("  \u00b7  Budget ADV non disponibile: "+j.advErr):"")); renderIncassi(); renderIncassiCamp();})
     .catch(function(e){INC=null; INC_ERR=String((e&&e.message)||e); INC_INCORSO=false;
       incStato("Dati non disponibili: "+INC_ERR,true); renderIncassi(); renderIncassiCamp();});
 }
@@ -4299,7 +4319,7 @@ function renderIncassi(){
       h+='<td class="'+(m===CUR_MONTH-1?"now":"")+'">'
         +(r.manuale
           ? '<input class="bud pag tnum" type="number" inputmode="numeric" placeholder="&mdash;" data-pag="'+m+'" value="'+(v==null?"":v)+'">'
-          : (v==null?'<span class="muted">&mdash;</span>':nf(v)))
+          : (v==null?'<span class="muted">&mdash;</span>':(r.eur?eurK(v):nf(v))))
         +'</td>';
     }
     h+='</tr>';
@@ -4323,11 +4343,17 @@ function renderIncassi(){
     sel.innerHTML=o;
     sel.addEventListener("change",function(){incMese=+sel.value; renderIncassi();});
   }
-  var base=voci[0]&&voci[0].data?voci[0].data[incMese]:null;   // i Lead totali: denominatore delle %
+  /* Il denominatore delle % e' la riga Lead totali, cercata per nome e non presa per prima:
+     in testa alla tabella ora c'e' il budget ADV, e dividere per degli euro darebbe numeri
+     senza senso senza che nessuno se ne accorga. */
+  var rLead=null; voci.forEach(function(x){ if(!rLead && x.v==="Lead totali") rLead=x; });
+  var base=rLead&&rLead.data?rLead.data[incMese]:null;
   var p='<thead><tr><th class="voce">Voce funnel</th><th>Budget</th><th>Real</th><th>% sui lead</th><th>Delta N</th><th>Delta %</th></tr></thead><tbody>';
   voci.forEach(function(r){
     var v=r.data?r.data[incMese]:null, b=incBud(r.v,incMese);
-    var pr=(v!=null&&base)?v/base*100:null;
+    /* Sulle righe in euro la "% sui lead" non esiste: 3.576 euro non sono una quota di 39
+       lead. Meglio un trattino che un numero che sembra una conversione. */
+    var pr=(!r.eur&&v!=null&&base)?v/base*100:null;
     var dN=(v!=null&&b!=null)?v-b:null;
     var dP=(v!=null&&b!=null&&b!==0)?(v-b)/b*100:null;
     var cls=dN==null?"":(dN>=0?"cell g":"cell b");
@@ -4336,9 +4362,9 @@ function renderIncassi(){
          resteranno da lavorare, e una casella vuota li' inviterebbe solo a riempirla. */
       +'<td>'+(r.sub?'<span class="muted">&mdash;</span>'
                    :'<input class="bud tnum" type="number" inputmode="numeric" placeholder="&mdash;" data-voce="'+r.v.replace(/"/g,"")+'" value="'+(b==null?"":b)+'">')+'</td>'
-      +'<td class="tnum">'+(v==null?'<span class="muted">&mdash;</span>':nf(v))+'</td>'
+      +'<td class="tnum">'+(v==null?'<span class="muted">&mdash;</span>':(r.eur?eur(v):nf(v)))+'</td>'
       +'<td class="tnum" style="color:var(--accent)">'+(pr==null?'<span class="muted">&mdash;</span>':pr.toLocaleString("it-IT",{maximumFractionDigits:1})+"%")+'</td>'
-      +'<td class="tnum">'+(dN==null?'<span class="muted">&mdash;</span>':'<span class="'+cls+'">'+(dN>0?"+":"")+nf(dN)+'</span>')+'</td>'
+      +'<td class="tnum">'+(dN==null?'<span class="muted">&mdash;</span>':'<span class="'+cls+'">'+(dN>0?"+":"")+(r.eur?eurK(dN):nf(dN))+'</span>')+'</td>'
       +'<td class="tnum">'+(dP==null?'<span class="muted">&mdash;</span>':'<span class="'+cls+'">'+pct(dP)+'</span>')+'</td></tr>';
   });
   t2.innerHTML=p+'</tbody>';
@@ -4357,11 +4383,31 @@ function renderIncassi(){
 
   /* --- a che sorgenti corrisponde il filtro: serve per fidarsi del numero --- */
   if(t3){
+    /* Mese per mese, piu' la colonna Tot. Prima questa tabella dava il solo totale d'anno ed
+       era l'unica cifra d'anno in una dashboard fatta tutta di mesi: chi leggeva 39 qui e 30
+       nella colonna di Novembre del funnel vedeva due numeri diversi per la stessa cosa.
+       Con i mesi davanti il conto torna a vista, e la riga Totale e' - per costruzione - la
+       stessa riga Lead totali del funnel. */
     var f=(INC&&INC.fonti)||[];
     if(!f.length){ t3.innerHTML='<tbody><tr><td class="muted" style="padding:16px">Nessuna sorgente intercettata.</td></tr></tbody>'; }
     else{
-      var ft='<thead><tr><th class="voce">Sorgente (LeadSource)</th><th>Lead</th></tr></thead><tbody>';
-      f.forEach(function(x){ ft+='<tr><td class="voce">'+String(x.s).replace(/</g,"&lt;")+'</td><td class="tnum">'+nf(x.t)+'</td></tr>'; });
+      var ft='<thead><tr><th class="voce">Sorgente (LeadSource)</th>';
+      for(var fm=0;fm<12;fm++)ft+='<th class="'+(fm===CUR_MONTH-1?"colhdr-now":"")+'">'+MESI[fm]+'</th>';
+      ft+='<th>Tot '+(INC.year||"")+'</th></tr></thead><tbody>';
+      var ftot=new Array(12).fill(null), ftt=0;
+      f.forEach(function(x){
+        ft+='<tr><td class="voce">'+String(x.s).replace(/</g,"&lt;")+'</td>';
+        for(var fm2=0;fm2<12;fm2++){
+          var fv=x.mesi?x.mesi[fm2]:null;
+          if(fv!=null){ ftot[fm2]=(ftot[fm2]||0)+fv; }
+          ft+='<td class="'+(fm2===CUR_MONTH-1?"now":"")+'">'+(fv==null?'<span class="muted">&mdash;</span>':nf(fv))+'</td>';
+        }
+        ftt+=(x.t||0);
+        ft+='<td class="tnum" style="font-weight:700">'+nf(x.t)+'</td></tr>';
+      });
+      ft+='<tr class="sep"><td class="voce" style="font-weight:800">Totale</td>';
+      for(var fm3=0;fm3<12;fm3++)ft+='<td class="tnum'+(fm3===CUR_MONTH-1?" now":"")+'" style="font-weight:800">'+(ftot[fm3]==null?'<span class="muted">&mdash;</span>':nf(ftot[fm3]))+'</td>';
+      ft+='<td class="tnum" style="font-weight:800">'+nf(ftt)+'</td></tr>';
       t3.innerHTML=ft+'</tbody>';
     }
   }

@@ -3,7 +3,7 @@
 // e restituisce il JSON che alimenta la dashboard IREC. Nessuna credenziale
 // nel client: tutto server-side, con le env var impostate su Vercel.
 import crypto from 'crypto';
-import { getAdSpend, getAdPrevisione } from '../lib/adspend.js';
+import { getAdSpend, getAdPrevisione, getAdSpendIncassi } from '../lib/adspend.js';
 
 const LOGIN_URL  = process.env.SF_LOGIN_URL || 'https://login.salesforce.com';
 const CLIENT_ID  = process.env.SF_CLIENT_ID;
@@ -123,13 +123,22 @@ const iiWOpp = (ids)=> (ids && ids.length)
   : `(${II_W})`;
 
 const II_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:6, v:'Trattative' },{ i:7, v:'Chiuso vinto \u00b7 trial attivato con contratto' }];
+/* Sulle voci "won" si chiede anche SUM(Amount): e' il venduto, e costa zero in piu' perche'
+   viaggia nella stessa query del conteggio. Sulle altre voci non si chiede, non perche' non si
+   possa, ma perche' sommare gli importi di una trattativa aperta sarebbe un venduto che non
+   c'e' ancora. */
 const iiGrp = (i, idsProd)=>{
   const lead = VW[i].o==='Lead';
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
   const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
-  return `SELECT ${g} m,COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g}`;
+  const sel = VW[i].won ? 'COUNT(Id) t,SUM(Amount) a' : 'COUNT(Id) t';
+  return `SELECT ${g} m,${sel} FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g}`;
 };
-const iiFonti = ()=> `SELECT LeadSource s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50`;
+/* Le sorgenti, mese per mese e non solo in totale sull'anno. Il totale secco era la sola cifra
+   d'anno in una dashboard fatta tutta di mesi: chi leggeva 39 qui e 30 nella colonna di
+   Novembre del funnel vedeva due numeri diversi per la stessa cosa e non aveva modo di capire
+   che uno era l'anno e l'altro un mese. Con i mesi in riga il conto torna a vista. */
+const iiFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY LeadSource,${CM} LIMIT 200`;
 /* Di cui, sui Lead totali: in che stato sta il lead adesso. "Nuovo" e' quello che nessuno ha
    ancora preso in mano, "Attivo - Working" quello che un operatore sta lavorando: insieme
    dicono quanta coda c'e' ancora aperta su quel mese. Gli altri stati del picklist
@@ -193,7 +202,8 @@ const iiGrpCamp = (i, idsProd)=>{
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
   const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
   const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
-  return `SELECT ${g} m,${campi},COUNT(Id) t FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g},${II_CAMP_CAMPI.join(',')}`;
+  const sel = VW[i].won ? 'COUNT(Id) t,SUM(Amount) a' : 'COUNT(Id) t';
+  return `SELECT ${g} m,${campi},${sel} FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g},${II_CAMP_CAMPI.join(',')}`;
 };
 const iiGrpStatoCamp = ()=>{
   const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
@@ -239,14 +249,17 @@ function iiElencoCamp(recs, curM){
   });
   return Object.keys(map).map(k=>map[k]).sort((a,b)=>b.tot-a.tot);
 }
-function iiPerTipo(recs, curM, filtro){
+/* campo: 't' sono i conteggi, 'a' il valore venduto. E' la stessa somma sugli stessi gruppi,
+   cambia solo la colonna che si somma. */
+function iiPerTipo(recs, curM, filtro, campo){
+  const c = campo || 't';
   const out = {};
   II_TIPI.forEach(x => { out[x.k] = new Array(12).fill(null); });
   (recs||[]).forEach(r => {
     if (filtro && !filtro(r)) return;
     const m = +r.m; if (!(m >= 1 && m <= 12)) return;
     const k = iiTipoCamp(r);
-    out[k][m-1] = (out[k][m-1] || 0) + (r.t == null ? 0 : +r.t);
+    out[k][m-1] = (out[k][m-1] || 0) + (r[c] == null ? 0 : +r[c]);
   });
   II_TIPI.forEach(x => { for (let m = 1; m <= curM && m <= 12; m++) if (out[x.k][m-1] == null) out[x.k][m-1] = 0; });
   return out;
@@ -463,6 +476,13 @@ export default async function handler(req, res){
       for(const v of II_VOCI){
         const recs = await soql(ctx, iiGrp(v.i, idsProd));
         voci.push({ v:v.v, data: buildMonthly(recs,'t',curM) });
+        /* Il venduto sta attaccato alla voce da cui nasce, non in fondo alla tabella: e' il
+           valore di quei chiusi vinti, e due righe lontane non si leggono come una cosa sola.
+           E' in euro, quindi porta eur:true: senza, il client lo scriverebbe come un conteggio
+           e 3576 si leggerebbe "3.576 contratti". */
+        if(VW[v.i].won){
+          voci.push({ v:'Venduto \u00b7 valore dei chiusi vinti', data: buildMonthly(recs,'a',curM), eur:true });
+        }
         /* Subito sotto i Lead totali, il loro di cui per stato. Sta qui e non in fondo
            perche' una riga "di cui" lontana dalla riga di cui parla non si legge. */
         if(v.i===0){
@@ -477,9 +497,31 @@ export default async function handler(req, res){
           }
         }
       }
-      // a che sorgenti corrisponde il filtro: serve a vedere se prende le cose giuste
+      /* A che sorgenti corrisponde il filtro: serve a vedere se prende le cose giuste.
+         Una riga per sorgente, coi dodici mesi, cosi' la somma di questa tabella e la riga
+         Lead totali del funnel sono visibilmente lo stesso numero. */
       let fonti=[];
-      try{ fonti = (await soql(ctx, iiFonti())).map(r=>({ s:r.s||'(sorgente non indicata)', t:+(r.t||0) })); }catch(_e){ fonti=[]; }
+      try{
+        const fr = await soql(ctx, iiFonti());
+        const mp = {};
+        fr.forEach(r=>{
+          const k = r.s || '(sorgente non indicata)';
+          if(!mp[k]) mp[k] = { s:k, mesi:new Array(12).fill(null), t:0 };
+          const m = +r.m; if(!(m>=1 && m<=12)) return;
+          mp[k].mesi[m-1] = (mp[k].mesi[m-1]||0) + (r.t==null?0:+r.t);
+          mp[k].t += (r.t==null?0:+r.t);
+        });
+        fonti = Object.keys(mp).map(k=>mp[k]).sort((a,b)=>b.t-a.t);
+      }catch(_e){ fonti=[]; }
+
+      /* La spesa pubblicitaria delle sole campagne di Incassi (Meta, filtrate per nome). Non
+         blocca niente: se non si puo' leggere, la riga resta vuota e il motivo arriva al
+         client in advErr, che lo scrive sotto la tabella invece di lasciare un trattino muto. */
+      let adv = { meta:null, campagne:[], errors:{} };
+      try{ adv = await getAdSpendIncassi(YEAR); }catch(_e){ adv = { meta:null, campagne:[], errors:{ meta:String(_e && _e.message || _e) } }; }
+      /* In testa alla tabella e non in fondo: la spesa e' quello che entra nel funnel, i lead
+         sono quello che ne esce. Messa sotto, si leggerebbe come un risultato. */
+      if(adv.meta) voci.unshift({ v:'Budget ADV investito', data:adv.meta, eur:true, adv:true });
 
       /* Le stesse voci spaccate per famiglia di campagna: alimenta la vista Campagne, che e'
          separata dalla dashboard proprio per non appesantire questa con altre righe. Se una
@@ -491,6 +533,12 @@ export default async function handler(req, res){
         for(const v of II_VOCI){
           const recs = await soql(ctx, iiGrpCamp(v.i, idsProd));
           campagne.push({ v:v.v, tipi: iiPerTipo(recs, curM) });
+          /* Lo stesso venduto del funnel, spaccato per famiglia: qui si legge quale delle due
+             campagne ha portato i soldi, non solo i lead. iiPerTipo somma il campo che gli si
+             dice, quindi serve solo passargli 'a' invece di 't'. */
+          if(VW[v.i].won){
+            campagne.push({ v:'Venduto \u00b7 valore dei chiusi vinti', tipi: iiPerTipo(recs, curM, null, 'a'), eur:true });
+          }
           if(v.i===0) campElenco = iiElencoCamp(recs, curM);   // le campagne dietro i Lead totali
           if(v.i===0){
             for(const st of II_STATI){
@@ -501,8 +549,23 @@ export default async function handler(req, res){
         }
       }catch(_e){ /* la vista Campagne si arrangia: senza dati disegna i trattini */ }
 
+      /* La spesa spaccata per famiglia: la campagna si classifica dal suo nome con la stessa
+         regola dei lead (iiTipoCamp), cosi' la tassonomia resta in un posto solo. Il nome va
+         nello slot utm_campaign, che e' dove iiTipoCamp si aspetta di trovarlo.
+         Sta in testa anche qui, per la stessa ragione del funnel. */
+      if(adv.meta && campagne.length){
+        const perTipo = {}; II_TIPI.forEach(x=>{ perTipo[x.k] = new Array(12).fill(null); });
+        (adv.campagne||[]).forEach(c=>{
+          const k = iiTipoCamp({ c0:'', c1:'', c2:'', c3:c.nome, c4:'' });
+          (c.mesi||[]).forEach((v2,m)=>{ if(v2!=null) perTipo[k][m] = (perTipo[k][m]||0) + v2; });
+        });
+        II_TIPI.forEach(x=>{ for(let m=0;m<curM && m<12;m++) if(perTipo[x.k][m]==null) perTipo[x.k][m]=0; });
+        campagne.unshift({ v:'Budget ADV investito', tipi:perTipo, eur:true, adv:true });
+      }
+
       res.status(200).json({ year:YEAR, curMonth:curM, snapshot:today, voci, fonti,
-                             campTipi:II_TIPI, campagne, campElenco });
+                             campTipi:II_TIPI, campagne, campElenco,
+                             advErr:(adv.errors && adv.errors.meta) || null });
       return;
     }
 
