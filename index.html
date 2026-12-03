@@ -326,6 +326,7 @@
       <button role="tab" aria-selected="false" data-tab="pivot">Pivot Budget vs Real</button>
       <button role="tab" aria-selected="false" data-tab="motiv">Motivazioni</button>
       <button role="tab" aria-selected="false" data-tab="confronto">Confronto periodi</button>
+      <button role="tab" aria-selected="false" data-tab="sito">Monitoraggio sito web</button>
     </div>
     <div class="tabgroup" data-macro="mkt">
       <button role="tab" aria-selected="false" data-tab="sources">Sorgenti</button>
@@ -507,6 +508,20 @@
       <div class="card-b scroll"><table id="cfTable"></table></div>
     </div>
     <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 0">Conteggi e importi si <b>sommano</b> sul periodo; i rapporti (AOV, CPL, MER, le conversioni) si <b>ricalcolano</b> sul periodo intero, non si fa la media dei mesi &mdash; altrimenti un mese piccolo peserebbe quanto uno grande. Il &Delta; e&rsquo; <b>A meno B</b>, con sotto la variazione percentuale. I mesi senza dato non entrano nella somma.</p>
+  </section>
+
+  <!-- ============ GENERAL : MONITORAGGIO SITO WEB (irec.it) ============ -->
+  <section class="panel" id="panel-sito">
+    <div id="sitoBox"></div>
+    <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 0;line-height:1.65">
+      I <b>lead</b> arrivano da <b>Tally</b> e il <b>traffico</b> da <b>GA4</b>, e non sono la stessa cosa:
+      GA4 conta quante volte &egrave; partito l&rsquo;evento <code>richiesta_form</code>, Tally conserva il singolo
+      lead con i suoi <code>utm_source</code> / <code>utm_medium</code> / <code>utm_campaign</code> &mdash; la stessa
+      tassonomia UTM di Salesforce. Nel conteggio entrano <b>solo le richieste di consulenza</b> dei tre prodotti
+      (IREC, Cessione del Credito, Incassi Intelligenti); iscrizioni ai webinar, sondaggi e moduli da fiera sono
+      elencati a parte, non sommati. Lo <b>zero si stampa come trattino</b>: &ldquo;nessun lead&rdquo; e &ldquo;mese non
+      ancora arrivato&rdquo; non devono somigliarsi.
+    </p>
   </section>
 
   <!-- ============ CUSTOMER : RECENSIONI (IREC) ============ -->
@@ -1916,7 +1931,10 @@ function persist(){try{localStorage.setItem("irec_budget_v3",JSON.stringify(BUDG
 function resetForecast(){BUDGET.general=forecastGrid();BUDGET.advBud=SPESA_BUD.slice();persist();renderAll();}
 
 /* ---------- FORMAT ---------- */
-function nf(v){return v==null?"&mdash;":v.toLocaleString("it-IT");}
+/* useGrouping:"always" non e' pignoleria: l'italiano di default non raggruppa sotto i
+   10.000, quindi 2459 sessioni uscirebbero "2459" accanto a "12.300" e la colonna
+   diventa illeggibile. Stesso difetto gia' corretto su eur() e sul booklet. */
+function nf(v){return v==null?"&mdash;":v.toLocaleString("it-IT",{useGrouping:"always"});}
 /* useGrouping:"always" non e' pignoleria: it-IT di suo non mette il punto delle migliaia
    sotto il 10.000, percio' senza di questo 4210,55 usciva senza separatore mentre 12.036,00
    ce l'aveva, nella stessa colonna. */
@@ -3768,6 +3786,195 @@ function walletCsv(){
   a.href=URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"}));
   a.download="wallet-rf-"+((WAL&&WAL.oggi)||"")+".csv"; a.click();
 }
+/* ================= MONITORAGGIO SITO WEB (irec.it) =================
+   Due fonti, due mestieri diversi, e non sono intercambiabili.
+   - Tally (/api/tally) per i LEAD. Ogni richiesta di consulenza porta con se' i campi nascosti
+     utm_source / utm_medium / utm_campaign, quindi del singolo lead si sa da dove arriva, ed e'
+     la stessa tassonomia UTM che gira in Salesforce: i lead del sito e le opportunita' si
+     leggono con le stesse etichette. Contano solo le richieste di consulenza dei tre prodotti
+     (IREC, Cessione del Credito, Incassi Intelligenti); iscrizioni ai webinar, sondaggi ai
+     clienti e moduli da fiera restano fuori, e sono elencati a parte per poterlo verificare.
+   - GA4 (/api/ga4) per il TRAFFICO: sessioni, utenti, pagine, canali. GA4 sa quante volte e'
+     partito l'evento richiesta_form, non chi l'ha mandato ne' da quale campagna: per i lead
+     vale Tally, per il traffico vale GA4.
+   Finche' su Vercel mancano TALLY_API_KEY e GA4_REFRESH_TOKEN la scheda lo scrive, invece di
+   mostrare zeri che si leggono come un calo. Le due fonti sono indipendenti: se ne manca una,
+   l'altra si vede lo stesso. */
+var SITO_T=null,SITO_G=null,sitoLoad=false,sitoErrT="",sitoErrG="";
+async function ensureSito(){
+  if(sitoLoad)return;
+  if(SITO_T&&SITO_G)return renderSito();
+  sitoLoad=true; renderSito();
+  async function leggi(u){
+    var r=await fetch(u,{headers:{Accept:"application/json"}});
+    var d=await r.json().catch(function(){return null;});
+    if(!r.ok||!d)throw new Error("HTTP "+r.status);
+    if(d.error)throw new Error(d.error);
+    return d;
+  }
+  await Promise.all([
+    SITO_T?Promise.resolve():leggi("api/tally?year=2026").then(function(d){SITO_T=d;sitoErrT="";},function(e){sitoErrT=(e&&e.message)||String(e);}),
+    SITO_G?Promise.resolve():leggi("api/ga4?year=2026").then(function(d){SITO_G=d;sitoErrG="";},function(e){sitoErrG=(e&&e.message)||String(e);})
+  ]);
+  sitoLoad=false; renderSito();
+}
+/* Somma saltando i vuoti; se sono tutti vuoti torna null, perche' zero e "non e' ancora
+   successo" sono due cose diverse e la seconda vale un trattino. */
+function sitoSomma(a){var s=null;(a||[]).forEach(function(v){if(v!=null)s=(s||0)+v;});return s;}
+function sitoCapo(prima){
+  var h='<tr><th class="voce">'+(prima||"&nbsp;")+'</th>';
+  MESI.forEach(function(m){h+='<th class="tnum">'+m+'</th>';});
+  return '<thead>'+h+'<th class="tnum">Tot</th></tr></thead>';
+}
+/* Lo zero si stampa come trattino: in queste serie "zero lead a marzo" e "marzo non c'e'
+   ancora" si somigliano troppo, e un trattino non si confonde con un risultato. */
+function sitoCel(v){return (v==null||v===0)?'<span class="muted">&mdash;</span>':nf(v);}
+function sitoRiga(et,arr,forte){
+  var h='<tr><td class="voce">'+(forte?'<b>'+et+'</b>':et)+'</td>';
+  for(var i=0;i<12;i++)h+='<td class="tnum">'+sitoCel((arr||[])[i])+'</td>';
+  var t=sitoSomma(arr);
+  return h+'<td class="tnum"><b>'+(t==null?'<span class="muted">&mdash;</span>':nf(t))+'</b></td></tr>';
+}
+/* Il tasso di conversione si ricalcola su ogni mese e sul totale di periodo: NON e' la media
+   dei dodici tassi, che darebbe lo stesso peso a un mese da 40 sessioni e a uno da 4.000. */
+function sitoRigaConv(et,num,den){
+  var h='<tr><td class="voce">'+et+'</td>',tn=0,td=0,vis=false;
+  for(var i=0;i<12;i++){
+    var a=(num||[])[i],b=(den||[])[i];
+    if(a!=null&&b){tn+=a;td+=b;vis=true;}
+    h+='<td class="tnum">'+((a==null||!b)?'<span class="muted">&mdash;</span>'
+      :(a/b*100).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+"%")+'</td>';
+  }
+  return h+'<td class="tnum"><b>'+(vis&&td?(tn/td*100).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+"%":'<span class="muted">&mdash;</span>')+'</b></td></tr>';
+}
+function sitoAvviso(msg){return '<div class="card-b" style="padding:14px 16px;color:var(--muted);font-size:12.5px;line-height:1.6">'+msg+'</div>';}
+function sitoCarta(tit,hint,corpo){
+  return '<div class="card" style="margin-bottom:14px"><div class="card-h"><h2>'+tit+'</h2>'
+    +(hint?'<span class="hint">'+hint+'</span>':'')+'</div>'+corpo+'</div>';
+}
+function sitoTab(righe){return '<div class="card-b scroll"><table>'+sitoCapo()+'<tbody>'+righe+'</tbody></table></div>';}
+function sitoLista(cols,righe){
+  var h='<div class="card-b scroll"><table><thead><tr>';
+  cols.forEach(function(c,i){h+='<th class="'+(i?'tnum':'voce')+'"'+(i===1&&c.sx?' style="text-align:left"':'')+'>'+c.t+'</th>';});
+  return h+'</tr></thead><tbody>'+righe+'</tbody></table></div>';
+}
+
+function renderSito(){
+  var box=document.getElementById("sitoBox"); if(!box)return;
+  if(sitoLoad&&!SITO_T&&!SITO_G){
+    box.innerHTML='<div class="card"><div class="card-b" style="padding:16px;color:var(--muted)">Carico traffico e lead del sito&hellip;</div></div>';
+    return;
+  }
+  var h="";
+
+  /* ---- LEAD (Tally) ---- */
+  if(!SITO_T){
+    h+=sitoCarta("Lead dal sito &mdash; richieste di consulenza","fonte Tally",
+      sitoAvviso("<b>Non disponibile.</b> "+esc(sitoErrT||"fonte non raggiungibile")
+        +"<br>Serve <code>TALLY_API_KEY</code> fra le Environment Variables su Vercel "
+        +"(Tally &rarr; Settings &rarr; API keys)."));
+  }else{
+    var t=SITO_T,rp="";
+    (t.prodotti||[]).forEach(function(p){rp+=sitoRiga(p.p,p.mesi);});
+    rp+=sitoRiga("Totale lead dal sito",(t.mesi||{}).lead,true);
+    h+=sitoCarta("Lead dal sito &mdash; richieste di consulenza per prodotto",
+      "fonte <b>Tally</b> &middot; al "+esc(t.al||"")+" &middot; "+nf(t.totLead)+" lead nel "+esc(String(t.anno)),
+      sitoTab(rp));
+
+    var rs="";(t.sorgenti||[]).forEach(function(x){rs+=sitoRiga(esc(x.s),x.mesi);});
+    h+=sitoCarta("Lead per sorgente di traffico",
+      "campo nascosto <code>utm_source</code> del modulo &middot; "+nf(t.senzaUtm)+" lead senza UTM",
+      rs?sitoTab(rs):sitoAvviso("Nessun lead nel periodo."));
+
+    if((t.campagne||[]).length){
+      var rc="";
+      t.campagne.forEach(function(x){
+        rc+='<tr><td class="voce" style="min-width:280px;white-space:normal">'+esc(x.c)+'</td>'
+          +'<td style="text-align:left">'+esc(x.s)+'</td><td class="tnum">'+nf(x.n)+'</td></tr>';
+      });
+      h+=sitoCarta("Campagne che portano lead",
+        "valori di <code>utm_campaign</code> &middot; su Meta questo campo contiene il <b>pubblico</b>, non il nome campagna",
+        sitoLista([{t:"Campagna"},{t:"Sorgente",sx:true},{t:"Lead"}],rc));
+    }
+    if((t.mezzi||[]).length){
+      var rm="";
+      t.mezzi.forEach(function(x){
+        rm+='<tr><td class="voce" style="min-width:280px;white-space:normal">'+esc(x.m)+'</td><td class="tnum">'+nf(x.n)+'</td></tr>';
+      });
+      h+=sitoCarta("Lead per <code>utm_medium</code>",
+        "su Meta qui finisce il <b>nome della campagna / adset</b>: i due campi sono invertiti rispetto alla convenzione, in modo coerente",
+        sitoLista([{t:"utm_medium"},{t:"Lead"}],rm));
+    }
+    var rf="";
+    (t.form||[]).forEach(function(f){
+      rf+='<tr><td class="voce" style="min-width:300px;white-space:normal">'+esc(f.nome)
+        +(f.errore?' <span class="muted">(lettura fallita)</span>':'')
+        +'</td><td style="text-align:left">'+esc(f.prodotto||"")+'</td><td class="tnum">'+nf(f.tot)+'</td></tr>';
+    });
+    (t.esclusi||[]).forEach(function(f){
+      rf+='<tr><td class="voce" style="min-width:300px;white-space:normal;color:var(--faint)">'+esc(f.nome)
+        +'</td><td style="text-align:left;color:var(--faint)">non conteggiato</td>'
+        +'<td class="tnum muted">'+nf(f.n)+'</td></tr>';
+    });
+    h+=sitoCarta("Quali moduli entrano nel conteggio",
+      "in grigio quelli esclusi: webinar, sondaggi, fiera &mdash; sono contatti, ma non richieste di consulenza",
+      sitoLista([{t:"Modulo"},{t:"Prodotto",sx:true},{t:"Risposte"}],rf));
+  }
+
+  /* ---- TRAFFICO (GA4) ---- */
+  if(!SITO_G){
+    h+=sitoCarta("Traffico del sito &mdash; irec.it","fonte GA4",
+      sitoAvviso("<b>Non disponibile.</b> "+esc(sitoErrG||"fonte non raggiungibile")
+        +"<br>Serve <code>GA4_REFRESH_TOKEN</code> su Vercel: un refresh token con scope "
+        +"<code>analytics.readonly</code>, generato dall'OAuth Playground con lo stesso Client ID "
+        +"e Client Secret gia' usati per Google Ads. Il resto (client, property) e' gia' configurato."));
+  }else{
+    var g=SITO_G,m=g.mesi||{},rt="";
+    rt+=sitoRiga("Sessioni",m.sessioni);
+    rt+=sitoRiga("Utenti unici",m.utenti);
+    rt+=sitoRiga("di cui nuovi",m.nuovi);
+    rt+=sitoRiga("Pagine viste",m.pagine);
+    rt+=sitoRiga("Sessioni con interazione",m.engaged);
+    rt+=sitoRiga("Contatti tracciati da GA4",m.lead);
+    rt+=sitoRiga("Usi degli strumenti del sito",m.micro);
+    if(SITO_T)rt+=sitoRigaConv("Lead Tally &divide; sessioni",(SITO_T.mesi||{}).lead,m.sessioni);
+    h+=sitoCarta("Traffico del sito &mdash; irec.it",
+      "fonte <b>GA4</b> &middot; property "+esc(g.property||"")+" &middot; al "+esc(g.al||""),
+      sitoTab(rt));
+
+    if((g.canali||[]).length){
+      var rcn="";
+      g.canali.forEach(function(x){
+        rcn+='<tr><td class="voce">'+esc(x.c)+'</td><td class="tnum">'+nf(x.sessioni)+'</td>'
+          +'<td class="tnum">'+nf(x.utenti)+'</td><td class="tnum">'+nf(x.engaged)+'</td></tr>';
+      });
+      h+=sitoCarta("Canali di traffico","raggruppamento canali predefinito di GA4, sull'anno",
+        sitoLista([{t:"Canale"},{t:"Sessioni"},{t:"Utenti"},{t:"Con interazione"}],rcn));
+    }
+    if((g.sorgenti||[]).length){
+      var rsg="";
+      g.sorgenti.forEach(function(x){
+        rsg+='<tr><td class="voce" style="min-width:240px;white-space:normal">'+esc(x.s)+'</td>'
+          +'<td class="tnum">'+nf(x.sessioni)+'</td><td class="tnum">'+nf(x.utenti)+'</td></tr>';
+      });
+      h+=sitoCarta("Sorgente / mezzo del traffico","<code>sessionSourceMedium</code>, prime 25 voci",
+        sitoLista([{t:"Sorgente / mezzo"},{t:"Sessioni"},{t:"Utenti"}],rsg));
+    }
+    if((g.pagine||[]).length){
+      var rpg="";
+      g.pagine.forEach(function(x){
+        rpg+='<tr><td class="voce" style="min-width:300px;white-space:normal">'+esc(x.p)+'</td>'
+          +'<td class="tnum">'+nf(x.viste)+'</td><td class="tnum">'+nf(x.utenti)+'</td>'
+          +'<td class="tnum">'+(x.secUtente==null?'<span class="muted">&mdash;</span>':Math.round(x.secUtente)+"s")+'</td></tr>';
+      });
+      h+=sitoCarta("Pagine piu&rsquo; viste","prime 25 per visualizzazioni, sull'anno",
+        sitoLista([{t:"Pagina"},{t:"Viste"},{t:"Utenti"},{t:"Tempo / utente"}],rpg));
+    }
+  }
+
+  box.innerHTML=h;
+}
+
 /* ================= DETTAGLIO CODICI SCONTO =================
    Quanto ha mosso ogni codice sconto di rintracciofacile.it nell'anno: per mese, per tipo di
    codice e per singolo codice. Si carica da /api/codici quando si apre la tab.
@@ -4656,6 +4863,7 @@ function initControls(){
       if(currentTab==="vinti"){fillWonMonths();ensureWonMonth();}
       if(currentTab==="campagne"){ensureCampOpts();ensureUtmMonths();}
       if(currentTab==="confronto")renderConfronto();
+      if(currentTab==="sito")ensureSito();
       if(currentTab==="recensioni")renderRecIrec();
       updateOverlay();
     });
