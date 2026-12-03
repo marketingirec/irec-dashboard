@@ -25,6 +25,8 @@ h1{margin:0;font-size:22px;font-weight:680;letter-spacing:-.02em}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 /* Primo livello: l'azienda. Sotto restano solo le sezioni di quell'azienda. */
 .gruppi{margin-bottom:8px}
+.rfsec{border:1px solid var(--border);background:var(--surface-2);color:var(--muted);font:inherit;font-size:12px;font-weight:600;padding:5px 11px;border-radius:8px;cursor:pointer}
+.rfsec:hover{color:var(--ink);border-color:var(--muted)}
 .gruppi button{font-size:12px;font-weight:780;letter-spacing:.08em;text-transform:uppercase;padding:6px 16px}
 .gruppi button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .iconbtn{border:1px solid var(--border);background:var(--surface);color:var(--muted);height:34px;padding:0 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:13px}
@@ -294,6 +296,55 @@ var BUD_RF={
   26:RF_PAR, 27:rfSom(RF_ONL,RF_OFF,RF_PAR), 28:RF_ONL, 30:RF_PAR, 31:RF_OFF,
   33:RF_ONL, 34:RF_SP, 35:RF_GU, 36:rfSom(RF_GU,RF_OFF,RF_PAR)
 };
+/* ---------- Sezione RF: le righe secondarie ----------
+   La sezione RF e' lunga 44 righe, ma cinque numeri ne occupano dodici: il fatturato online
+   compare quattro volte, offline, spontaneo, gestito e partner due volte ciascuno. Non e' un
+   difetto del booklet: il foglio da cui nasce ripete gli stessi "di cui" sotto tre intestazioni
+   diverse (Ecomm, Ecomm + SALES, Fatturato ONLINE per Gestore), e il booklet lo rispecchia.
+   Qui NON si tocca il dato - resta tutto nel JSON, e un bottone rimette le righe a schermo:
+   si nasconde solo la ripetizione, cosi' la domanda "quant'e' l'online?" ha una risposta sola.
+   Le chiavi sono indici di riga, come in BUD_RF: "> Online" compare sei volte nella sezione e
+   cercare per nome prenderebbe la riga sbagliata.
+   Tre motivi, perche' cambia cosa si perde a nascondere: un duplicato non si perde affatto, un
+   derivabile si ricalcola a mente, uno zero perenne non ha mai detto niente. */
+var RF_SEC = {
+  19:'dup',   // > Online (Ecomm)                 = riga 28
+  20:'dup',   // > Offline (Ecomm)                = riga 31
+  26:'dup',   // Fatturato da partner             = riga 30
+  33:'dup',   // Fatturato ONLINE TOT             = righe 22 e 28
+  34:'dup',   // > Spontaneo ... 20%              = riga 23. E il 20% nell'etichetta non e' vero:
+  35:'dup',   // > Gestito Venditori 80%          = riga 24. a Novembre sono 83% e 17%.
+  18:'der',   // Fatturato mese (online+offline)  = riga 27 meno i partner
+  21:'der',   // MER no Partner                   resta il MER TOT, riga 32
+  5:'zero',   // ADV >> di cui Eventi             mai diverso da zero in tutto il 2026
+  9:'zero',   // ADV > Altri canali               idem
+  10:'zero',  // ADV Extra budget                 idem
+  11:'zero',  // ADV Extra Investimento Eventi    idem
+  42:'zero'   // CSAT % top-box                   mai valorizzata: il foglio da' il voto medio
+};
+var RF_SEC_N = Object.keys(RF_SEC).length;
+/* Lo spaccato della spesa Meta (righe 2,3,4,6,7) resta visibile anche dove vale zero: sono
+   "di cui" di "> Meta", e nascondere un "di cui" diverso da zero lascerebbe sotto gli occhi un
+   totale che non torna. A Ottobre il Webinar vale 790,57 su 3.309,21 di Meta. */
+var RF_TUTTE=false;
+try{RF_TUTTE=localStorage.getItem("bk_rf_tutte")==="1";}catch(e){}
+function rfNascosta(sid,ri){ return sid==="ff-rf" && !RF_TUTTE && (ri in RF_SEC); }
+/* Una categoria i cui figli sono tutti nascosti non deve restare a schermo da sola: e' il caso
+   di "Fatturato ONLINE per Gestore", che e' fatta delle tre righe duplicate 33-35. */
+function catHaRighe(sez,cat){
+  for(var i=0;i<sez.righe.length;i++){
+    if((sez.righe[i].cat||"")!==cat)continue;
+    if(!rfNascosta(sez.id,i))return true;
+  }
+  return false;
+}
+function bottoneRfSec(sez){
+  if(sez.id!=="ff-rf")return "";
+  return '<button class="rfsec" data-rfsec="1">'
+    +(RF_TUTTE?"mostra solo le righe principali":"mostra tutte le righe ("+RF_SEC_N+" nascoste)")
+    +'</button>';
+}
+
 /* Consuntivo live: quale voce della risposta di /api/dashboard alimenta quale riga del booklet.
    Le righe che sono rapporti (CPL, %, MER...) NON stanno qui: si ricalcolano da sole, perche'
    numeratore e denominatore sono righe primitive che vengono riempite. */
@@ -1097,19 +1148,21 @@ function mediaFraAnni(sez,r,i){
 }
 function cartaStagionalita(sez){
   var h='<div class="card"><div class="card-h"><h2>'+sez.titolo+'</h2>'
-    +'<span class="hint">Media di ogni mese su '+campiAnni().map(function(a){return a.anno;}).join(" e ")+' &middot; solo mesi conclusi</span></div>'
+    +'<span class="hint">Media di ogni mese su '+campiAnni().map(function(a){return a.anno;}).join(" e ")+' &middot; solo mesi conclusi</span>'+bottoneRfSec(sez)+'</div>'
     +'<div class="scroll"><table class="compatta stag"><thead><tr><th class="voce">KPI</th>';
   MESI.forEach(function(m){h+='<th class="gsep" style="text-align:right">'+m+'</th>';});
   h+='</tr></thead><tbody>';
   var cat="", catChiusa=false, primaFiglia=false;
-  sez.righe.forEach(function(r){
+  sez.righe.forEach(function(r,ri){
     if(r.cat!==cat){
       cat=r.cat; primaFiglia=false; var kc=sez.id+"|"+cat;
       catChiusa=(kc in CHIUSI.cat)?(CHIUSI.cat[kc]===1):((sez.catChiuse||[]).indexOf(cat)>=0);
-      h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
+      if(!catHaRighe(sez,cat))catChiusa=true;
+      else h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
         +'</span>'+cat+'</td><td colspan="12"></td></tr>';
     }
     if(catChiusa)return;
+    if(rfNascosta(sez.id,ri))return;
     var fig=figliaKPI(r.kpi), cl=(fig?"":" main")+((!fig&&primaFiglia)?" sep":"");
     primaFiglia=fig;
     h+='<tr class="'+cl.trim()+'"><td class="voce">'+r.kpi+'</td>';
@@ -1129,7 +1182,7 @@ function cartaAnalytics(sez){
   var Q=[{n:"Q1",a:0,b:2},{n:"Q2",a:3,b:5},{n:"Q3",a:6,b:8},{n:"Q4",a:9,b:11}];
   var campo=cA();
   var h='<div class="card"><div class="card-h"><h2>'+sez.titolo+'</h2>'
-    +'<span class="hint">Consuntivo '+ANNO+(ultimoMeseConcluso(ANNO)<0?', nessun mese ancora concluso':' fino a '+MESI[ultimoMeseConcluso(ANNO)])+' &middot; quanto vale in media un mese</span></div>'
+    +'<span class="hint">Consuntivo '+ANNO+(ultimoMeseConcluso(ANNO)<0?', nessun mese ancora concluso':' fino a '+MESI[ultimoMeseConcluso(ANNO)])+' &middot; quanto vale in media un mese</span>'+bottoneRfSec(sez)+'</div>'
     +'<div class="scroll"><table><thead><tr><th class="voce">KPI</th>';
   Q.forEach(function(q){h+='<th class="gsep" style="text-align:right">'+q.n+'<span class="sotto">media mese</span></th>';});
   h+='<th class="gsep" style="text-align:right">ANNO<span class="sotto">media mese</span></th>'
@@ -1139,10 +1192,12 @@ function cartaAnalytics(sez){
     if(r.cat!==cat){
       cat=r.cat; primaFiglia=false; var kc=sez.id+"|"+cat;
       catChiusa=(kc in CHIUSI.cat)?(CHIUSI.cat[kc]===1):((sez.catChiuse||[]).indexOf(cat)>=0);
-      h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
+      if(!catHaRighe(sez,cat))catChiusa=true;
+      else h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
         +'</span>'+cat+'</td><td colspan="6"></td></tr>';
     }
     if(catChiusa)return;
+    if(rfNascosta(sez.id,ri))return;
     var fig=figliaKPI(r.kpi), cl=(fig?"":" main")+((!fig&&primaFiglia)?" sep":"");
     primaFiglia=fig;
     h+='<tr class="'+cl.trim()+'"><td class="voce">'+r.kpi+'</td>';
@@ -1164,7 +1219,7 @@ function cartaAnalytics(sez){
 function cartaConfronto(sez){
   var pA=periodo(CONF.a), pB=periodo(CONF.b);
   var h='<div class="card"><div class="card-h"><h2>'+sez.titolo+'</h2>'
-    +'<span class="hint">Consuntivo di <b>'+pA.et+'</b> contro <b>'+pB.et+'</b></span></div>'
+    +'<span class="hint">Consuntivo di <b>'+pA.et+'</b> contro <b>'+pB.et+'</b></span>'+bottoneRfSec(sez)+'</div>'
     +'<div class="scroll"><table><thead><tr><th class="voce">KPI</th>'
     +'<th class="gsep" style="text-align:right">'+pA.et+'</th>'
     +'<th style="text-align:right">'+pB.et+'</th>'
@@ -1174,10 +1229,12 @@ function cartaConfronto(sez){
     if(r.cat!==cat){
       cat=r.cat; primaFiglia=false; var kc=sez.id+"|"+cat;
       catChiusa=(kc in CHIUSI.cat)?(CHIUSI.cat[kc]===1):((sez.catChiuse||[]).indexOf(cat)>=0);
-      h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
+      if(!catHaRighe(sez,cat))catChiusa=true;
+      else h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
         +'</span>'+cat+'</td><td colspan="3"></td></tr>';
     }
     if(catChiusa)return;
+    if(rfNascosta(sez.id,ri))return;
     var fig=figliaKPI(r.kpi), cl=(fig?"":" main")+((!fig&&primaFiglia)?" sep":"");
     primaFiglia=fig;
     var a=valPeriodo(sez,r,ri,pA,"act"), b=valPeriodo(sez,r,ri,pB,"act");
@@ -1301,7 +1358,7 @@ function disegna(){
     var compatta=!!sez.compatto&&vista==="mesi";
     var cols = vista==="mesi" ? MESI.map(function(m,i){return {n:m,i:i};}) : GRUPPI;
     var h='<div class="card"><div class="card-h"><h2>'+sez.titolo+'</h2>'
-      +'<span class="hint">'+(ANNO===2025?'<span class="tag t-book">BOOKLET</span> 2025':'Gen&ndash;Ago <span class="tag t-book">BOOKLET</span>')+' &middot; '+statoFonte(sez)+'</span></div>'
+      +'<span class="hint">'+(ANNO===2025?'<span class="tag t-book">BOOKLET</span> 2025':'Gen&ndash;Ago <span class="tag t-book">BOOKLET</span>')+' &middot; '+statoFonte(sez)+'</span>'+bottoneRfSec(sez)+'</div>'
       +'<div class="scroll"><table class="'+(compatta?"compatta":"")+'"><thead><tr><th class="voce" rowspan="2">KPI'
       +'</th>';
     cols.forEach(function(c){
@@ -1320,10 +1377,12 @@ function disegna(){
         // una categoria puo' nascere chiusa (nessun investimento in corso): la scelta di chi
         // guarda, quando c'e', ha comunque la precedenza
         catChiusa=(kc in CHIUSI.cat)?(CHIUSI.cat[kc]===1):((sez.catChiuse||[]).indexOf(cat)>=0);
-        h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
+        if(!catHaRighe(sez,cat))catChiusa=true;
+        else h+='<tr class="cat" data-cat="'+kc+'"><td class="voce"><span class="marc">'+(catChiusa?"&#9656;":"&#9662;")
           +'</span>'+cat+'</td><td colspan="'+nColonne(cols,sez)+'"></td></tr>';
       }
       if(catChiusa)return;
+      if(rfNascosta(sez.id,ri))return;
       // riga a valore annuale (Customer Care): un solo numero, mostrato sotto "Anno" nella vista
       // aggregata. Se nel booklet e' vuoto diventa una cella scrivibile, salvata nel browser.
       var fig=figliaKPI(r.kpi), cl2=(fig?"":" main")+((!fig&&primaFiglia)?" sep":"");
@@ -1543,6 +1602,10 @@ document.getElementById("contenuto").addEventListener("click",function(e){
   if(g){scegliGruppo(g.getAttribute("data-grp")); render(); return;}
   var b=e.target.closest("button[data-sez]");
   if(b){sezAttiva=b.getAttribute("data-sez"); render(); return;}
+  var rs=e.target.closest("button[data-rfsec]");
+  if(rs){RF_TUTTE=!RF_TUTTE;
+    try{localStorage.setItem("bk_rf_tutte",RF_TUTTE?"1":"0");}catch(e2){}
+    render(); return;}
   var th=e.target.closest("th.perh");
   if(th){var k=th.getAttribute("data-per");
     CHIUSI.per[k]=th.classList.contains("chiusa")?0:1;
