@@ -74,7 +74,7 @@ export default async function handler(req, res) {
 
   try {
     const tk = await token();
-    const [mens, can, sorg, pag, ev, evCan] = await Promise.all([
+    const [mens, can, sorg, pag, ev, evCan, evSrc] = await Promise.all([
       // andamento mensile
       report(tk, { dateRanges: periodo, dimensions: [D('yearMonth')],
         metrics: ['sessions', 'totalUsers', 'newUsers', 'screenPageViews', 'engagedSessions', 'averageSessionDuration'].map(M),
@@ -94,9 +94,16 @@ export default async function handler(req, res) {
       // tutti gli eventi: serve la lista vera per capire quali sono lead
       report(tk, { dateRanges: periodo, dimensions: [D('eventName')], metrics: ['eventCount'].map(M),
         orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }], limit: 60 }),
-      // eventi per canale e per mese: da qui escono i lead per sorgente
+      // eventi per canale e per mese: da qui escono i contatti per canale
       report(tk, { dateRanges: periodo, dimensions: [D('eventName'), D('sessionDefaultChannelGroup'), D('yearMonth')],
-        metrics: ['eventCount'].map(M), limit: 5000 })
+        metrics: ['eventCount'].map(M), limit: 5000 }),
+      /* Eventi per sorgente/mezzo. Serve perche' Tally non sa distinguere organico, diretto e
+         referral: vede solo che l'UTM non c'e'. Qui invece si legge chatgpt.com / referral,
+         google / organic, (direct) / (none), ed e' l'unico modo di sapere se i motori a
+         risposta portano gente davvero o se e' un'impressione. */
+      report(tk, { dateRanges: periodo, dimensions: [D('eventName'), D('sessionSourceMedium')],
+        metrics: ['eventCount'].map(M),
+        orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }], limit: 300 })
     ]);
 
     const mesi = { sessioni: zeri(), utenti: zeri(), nuovi: zeri(), pagine: zeri(), engaged: zeri(), durata: zeri(), lead: zeri(), micro: zeri() };
@@ -125,6 +132,14 @@ export default async function handler(req, res) {
        restare visibile a zero, perche' il tracciamento rotto e' una notizia. */
     const leadEventi = EV_LEAD.map((e) => perEv[e] || { e, n: 0, mesi: zeri() });
 
+    const perSrc = {};
+    righe(evSrc).forEach((r) => {
+      if (!eLead(r.dim[0])) return;
+      const s = r.dim[1] || '(non impostato)';
+      perSrc[s] = (perSrc[s] || 0) + r.met[0];
+    });
+    const leadSorgenti = Object.keys(perSrc).map((s) => ({ s, n: perSrc[s] })).sort((a, b) => b.n - a.n);
+
     res.status(200).json({
       anno: Y, al: oggi, property: PROP, fonte: 'GA4 Data API',
       sito: 'irec.it',
@@ -133,7 +148,7 @@ export default async function handler(req, res) {
       canali: righe(can).map((r) => ({ c: r.dim[0] || '(non impostato)', sessioni: r.met[0], utenti: r.met[1], engaged: r.met[2] })),
       sorgenti: righe(sorg).map((r) => ({ s: r.dim[0] || '(non impostato)', sessioni: r.met[0], utenti: r.met[1] })),
       pagine: righe(pag).map((r) => ({ p: r.dim[0] || '/', viste: r.met[0], utenti: r.met[1], secUtente: r.met[1] ? r2(r.met[2] / r.met[1]) : null })),
-      eventi, leadCanali,
+      eventi, leadCanali, leadSorgenti,
       leadTot: leadCanali.reduce((s, c) => s + c.n, 0)
     });
   } catch (e) {

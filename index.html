@@ -519,8 +519,16 @@
       lead con i suoi <code>utm_source</code> / <code>utm_medium</code> / <code>utm_campaign</code> &mdash; la stessa
       tassonomia UTM di Salesforce. Nel conteggio entrano <b>solo le richieste di consulenza</b> dei tre prodotti
       (IREC, Cessione del Credito, Incassi Intelligenti); iscrizioni ai webinar, sondaggi e moduli da fiera sono
-      elencati a parte, non sommati. Lo <b>zero si stampa come trattino</b>: &ldquo;nessun lead&rdquo; e &ldquo;mese non
-      ancora arrivato&rdquo; non devono somigliarsi.
+      elencati a parte, non sommati.<br>
+      Qui si misura <b>cosa si guadagna il sito</b>, quindi restano solo i lead <b>organici</b>: ricerca (Google, Bing e
+      i motori a risposta tipo ChatGPT), referral e traffico diretto. Un lead da <code>meta_ads</code> non l&rsquo;ha portato
+      il sito, l&rsquo;ha portato Meta, e sta nelle tab <b>ADV</b> e <b>Campagne</b>; qui resta solo nel conto riepilogativo,
+      cos&igrave; il totale torna con Tally.<br>
+      <b>Un limite da tenere presente:</b> Tally registra solo gli UTM, quindi un lead <i>senza</i> UTM significa
+      &ldquo;non arrivato da una campagna tracciata&rdquo; &mdash; organico, diretto o referral non taggato non si
+      distinguono da l&igrave;. A separarli &egrave; la tabella <b>per sorgente / mezzo</b> di GA4, che il canale ce l&rsquo;ha.
+      Lo <b>zero si stampa come trattino</b>: &ldquo;nessun lead&rdquo; e &ldquo;mese non ancora arrivato&rdquo; non devono
+      somigliarsi.
     </p>
   </section>
 
@@ -3877,34 +3885,39 @@ function renderSito(){
     var t=SITO_T,rp="";
     (t.prodotti||[]).forEach(function(p){rp+=sitoRiga(p.p,p.mesi);});
     rp+=sitoRiga("Totale lead dal sito",(t.mesi||{}).lead,true);
-    h+=sitoCarta("Lead dal sito &mdash; richieste di consulenza per prodotto",
-      "fonte <b>Tally</b> &middot; al "+esc(t.al||"")+" &middot; "+nf(t.totLead)+" lead nel "+esc(String(t.anno)),
+    h+=sitoCarta("Lead organici dal sito &mdash; richieste di consulenza per prodotto",
+      "fonte <b>Tally</b> &middot; al "+esc(t.al||"")+" &middot; <b>"+nf(t.totLead)+"</b> lead organici su "
+        +nf(t.totTutti)+" totali nel "+esc(String(t.anno)),
       sitoTab(rp));
 
-    var rs="";(t.sorgenti||[]).forEach(function(x){rs+=sitoRiga(esc(x.s),x.mesi);});
-    h+=sitoCarta("Lead per sorgente di traffico",
-      "campo nascosto <code>utm_source</code> del modulo &middot; "+nf(t.senzaUtm)+" lead senza UTM",
-      rs?sitoTab(rs):sitoAvviso("Nessun lead nel periodo."));
+    /* Sorgente, mezzo e campagna su tre righe nella stessa cella: la tabella ha gia' dodici
+       colonne di mesi, e tre colonne in piu' la manderebbero fuori schermo. Dove l'UTM manca
+       resta un trattino, che e' un'informazione: vuol dire arrivato senza campagna dietro. */
+    function sitoEtSorg(x){
+      var s=x.s?esc(x.s):"diretto / organico",sotto=[];
+      if(x.med)sotto.push("mezzo: "+esc(x.med));
+      if(x.camp)sotto.push("campagna: "+esc(x.camp));
+      return '<b>'+s+'</b>'+(sotto.length
+        ?'<div style="font-weight:400;font-size:11px;color:var(--muted);white-space:normal">'+sotto.join(" &middot; ")+'</div>'
+        :'<div style="font-weight:400;font-size:11px;color:var(--faint)">nessun UTM</div>');
+    }
+    var rs="";(t.sorgenti||[]).forEach(function(x){rs+=sitoRiga(sitoEtSorg(x),x.mesi);});
+    h+=sitoCarta("Lead organici per sorgente",
+      "terna <code>utm_source</code> / <code>utm_medium</code> / <code>utm_campaign</code> dove c\u0027e\u0027 &middot; "
+        +nf(t.senzaUtm)+" lead senza nessun UTM",
+      rs?sitoTab(rs):sitoAvviso("Nessun lead organico nel periodo."));
 
-    if((t.campagne||[]).length){
-      var rc="";
-      t.campagne.forEach(function(x){
-        rc+='<tr><td class="voce" style="min-width:280px;white-space:normal">'+esc(x.c)+'</td>'
-          +'<td style="text-align:left">'+esc(x.s)+'</td><td class="tnum">'+nf(x.n)+'</td></tr>';
-      });
-      h+=sitoCarta("Campagne che portano lead",
-        "valori di <code>utm_campaign</code> &middot; su Meta questo campo contiene il <b>pubblico</b>, non il nome campagna",
-        sitoLista([{t:"Campagna"},{t:"Sorgente",sx:true},{t:"Lead"}],rc));
-    }
-    if((t.mezzi||[]).length){
-      var rm="";
-      t.mezzi.forEach(function(x){
-        rm+='<tr><td class="voce" style="min-width:280px;white-space:normal">'+esc(x.m)+'</td><td class="tnum">'+nf(x.n)+'</td></tr>';
-      });
-      h+=sitoCarta("Lead per <code>utm_medium</code>",
-        "su Meta qui finisce il <b>nome della campagna / adset</b>: i due campi sono invertiti rispetto alla convenzione, in modo coerente",
-        sitoLista([{t:"utm_medium"},{t:"Lead"}],rm));
-    }
+    /* Cosa resta fuori, in chiaro: se i lead a pagamento sparissero e basta, il totale non
+       tornerebbe con Tally e il primo a dubitarne sarebbe chi legge. */
+    var rcan="";
+    (t.canali||[]).forEach(function(x){
+      rcan+='<tr><td class="voce">'+esc(x.et)+(x.c==="organico"?' <b>(in tabella)</b>':'')
+        +'</td><td class="tnum"'+(x.c==="organico"?'':' style="color:var(--faint)"')+'>'+nf(x.n)+'</td></tr>';
+    });
+    h+=sitoCarta("Da dove arrivano, in tutto",
+      "questa tab misura cosa si guadagna il <b>sito</b>: i lead da campagne a pagamento stanno nelle tab ADV e Campagne",
+      sitoLista([{t:"Canale"},{t:"Lead"}],rcan));
+
     var rf="";
     (t.form||[]).forEach(function(f){
       rf+='<tr><td class="voce" style="min-width:300px;white-space:normal">'+esc(f.nome)
@@ -3942,6 +3955,19 @@ function renderSito(){
       "fonte <b>GA4</b> &middot; property "+esc(g.property||"")+" &middot; al "+esc(g.al||""),
       sitoTab(rt));
 
+    /* Qui si legge cosa Tally non puo' sapere: dentro "organico e diretto" quanto e' Google
+       organico, quanto diretto e quanto arriva dai motori a risposta tipo ChatGPT. */
+    if((g.leadSorgenti||[]).length){
+      var rls="";
+      g.leadSorgenti.forEach(function(x){
+        rls+='<tr><td class="voce" style="min-width:240px;white-space:normal">'+esc(x.s)+'</td>'
+          +'<td class="tnum">'+nf(x.n)+'</td></tr>';
+      });
+      h+=sitoCarta("Contatti per sorgente / mezzo &mdash; da GA4",
+        "scompone il blocco &ldquo;organico e diretto&rdquo; di Tally: qui si vedono <code>google / organic</code>, "
+          +"<code>chatgpt.com / referral</code>, <code>(direct) / (none)</code>",
+        sitoLista([{t:"Sorgente / mezzo"},{t:"Contatti"}],rls));
+    }
     if((g.canali||[]).length){
       var rcn="";
       g.canali.forEach(function(x){

@@ -28,6 +28,24 @@ const PRODOTTI = [
 ];
 const prodottoDi = (nome) => (ESCLUSI.test(nome) ? null : ((PRODOTTI.find((x) => x.re.test(nome)) || {}).p || null));
 
+/* Da dove arriva il lead. Questa tab misura cosa si guadagna il SITO: un lead da meta_ads non
+   l'ha portato il sito, l'ha portato Meta, e sta gia' nelle tab ADV e Campagne. Qui restano
+   l'organico, i motori di ricerca (compresi quelli a risposta tipo ChatGPT) e il diretto.
+   L'ordine conta: "google_ads" contiene "google", quindi il pagamento si controlla per primo,
+   altrimenti meta' della spesa finirebbe a referto come organico.
+   ATTENZIONE a cosa puo' dire questa classifica: Tally registra solo gli UTM, quindi un lead
+   SENZA utm_source e' "non arrivato da una campagna tracciata" - organico, diretto o referral
+   non taggato, e i tre non si distinguono da qui. A scomporre quel blocco ci pensa GA4, che il
+   canale ce l'ha. Per questo l'etichetta dice "organico e diretto" e non "organico". */
+const CANALI = [
+  { c: 'pagamento', re: /meta[_-]?ads|facebook[_-]?ads|fb[_-]?ads|instagram[_-]?ads|google[_-]?ads|googleads|adwords|gads|tiktok[_-]?ads|linkedin[_-]?ads|\bpaid\b|\bcpc\b|\bppc\b/i },
+  { c: 'email',     re: /activecampaign|mailchimp|brevo|sendinblue|newsletter|\bdem\b|\bemail\b|\bmail\b/i },
+  { c: 'organico',  re: /google|bing|duckduckgo|ecosia|yahoo|brave|chatgpt|openai|searchgpt|perplexity|copilot|gemini|claude|you\.com|organic|\bseo\b/i }
+];
+/* Nessun utm_source = nessuna campagna dietro: e' il sito che ha lavorato. */
+const canaleDi = (src) => (!src ? 'organico' : ((CANALI.find((x) => x.re.test(src)) || {}).c || 'altro'));
+const ETICHETTA = { organico: 'Organico e diretto', pagamento: 'Campagne a pagamento', email: 'Email e CRM', altro: 'Altre sorgenti taggate' };
+
 async function tally(path) {
   const r = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + KEY, Accept: 'application/json' } });
   const txt = await r.text();
@@ -104,11 +122,12 @@ export default async function handler(req, res) {
     });
 
     const mesiLead = zeri();
-    const perProd = {}, perSorg = {}, perCamp = {}, perMezzo = {};
+    const perProd = {}, perSorg = {}, perCanale = {};
     const perForm = [];
-    let totLead = 0, senzaUtm = 0;
+    let totLead = 0, totTutti = 0, senzaUtm = 0;
 
     PRODOTTI.forEach((x) => { perProd[x.p] = { p: x.p, n: 0, mesi: zeri() }; });
+    Object.keys(ETICHETTA).forEach((c) => { perCanale[c] = { c, et: ETICHETTA[c], n: 0 }; });
 
     letti.forEach(({ f, subs, errore }) => {
       const nome = norm(f.name) || '(senza nome)';
@@ -119,25 +138,27 @@ export default async function handler(req, res) {
         const d = new Date(s.submittedAt || 0);
         if (!isFinite(d.getTime()) || d.getUTCFullYear() !== Y) return;
         const m = d.getUTCMonth();
+        const u = utmDi(s);
+        const can = canaleDi(u.utm_source);
+
+        totTutti++; perCanale[can].n++;
+        /* Il modulo conta tutte le sue risposte: serve a far quadrare il totale con Tally.
+           Tutto il resto - mesi, prodotti, sorgenti - vede solo l'organico. */
         riga.tot++; riga.mesi[m]++;
+        if (can !== 'organico') return;
+
         totLead++; mesiLead[m]++;
         perProd[prod].n++; perProd[prod].mesi[m]++;
-
-        const u = utmDi(s);
         if (!u.utm_source) senzaUtm++;
-        const k = u.utm_source || '(diretto / non tracciato)';
-        if (!perSorg[k]) perSorg[k] = { s: k, n: 0, mesi: zeri(), prod: {} };
+
+        /* Chiave sulla terna, non sulla sola sorgente: "google / organic" e "google / referral"
+           sono due strade diverse e sommarle nasconderebbe quale delle due lavora. Dove l'UTM
+           non c'e' resta vuoto, e la tab ci mette un trattino. */
+        const S = u.utm_source || '', M = u.utm_medium || '', C = u.utm_campaign || '';
+        const k = S + '|' + M + '|' + C;
+        if (!perSorg[k]) perSorg[k] = { s: S, med: M, camp: C, n: 0, mesi: zeri(), prod: {} };
         perSorg[k].n++; perSorg[k].mesi[m]++;
         perSorg[k].prod[prod] = (perSorg[k].prod[prod] || 0) + 1;
-
-        if (u.utm_campaign) {
-          if (!perCamp[u.utm_campaign]) perCamp[u.utm_campaign] = { c: u.utm_campaign, s: k, n: 0 };
-          perCamp[u.utm_campaign].n++;
-        }
-        if (u.utm_medium) {
-          if (!perMezzo[u.utm_medium]) perMezzo[u.utm_medium] = { m: u.utm_medium, n: 0 };
-          perMezzo[u.utm_medium].n++;
-        }
       });
 
       perForm.push(riga);
@@ -146,14 +167,14 @@ export default async function handler(req, res) {
     const giu = (a, b) => b.n - a.n;
     res.status(200).json({
       anno: Y, al: new Date().toISOString().slice(0, 10), fonte: 'Tally',
-      totLead, senzaUtm,
+      /* totLead e' il solo organico; totTutti serve a far quadrare il conto con Tally, se no
+         sparirebbero dei lead senza che si capisca dove sono finiti. */
+      totLead, totTutti, senzaUtm, soloOrganico: true,
       mesi: { lead: mesiLead },
       prodotti: PRODOTTI.map((x) => perProd[x.p]),
       form: perForm.sort((a, b) => b.tot - a.tot),
       sorgenti: Object.values(perSorg).sort(giu),
-      /* Le campagne sono tante e con nomi lunghi: oltre le prime venti e' rumore. */
-      campagne: Object.values(perCamp).sort(giu).slice(0, 20),
-      mezzi: Object.values(perMezzo).sort(giu).slice(0, 20),
+      canali: Object.values(perCanale).sort(giu),
       /* I form non conteggiati si elencano lo stesso: la regola deve restare controllabile. */
       esclusi: tutti.filter((f) => !prodottoDi(norm(f.name)))
         .map((f) => ({ nome: norm(f.name) || '(senza nome)', n: f.numberOfSubmissions || 0 }))
