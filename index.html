@@ -3873,7 +3873,10 @@ function renderSito(){
     box.innerHTML='<div class="card"><div class="card-b" style="padding:16px;color:var(--muted)">Carico traffico e lead del sito&hellip;</div></div>';
     return;
   }
-  var h="";
+  /* Il traffico va in cima: e' il contesto che fa leggere tutto il resto. Dieci lead su
+     duecento sessioni e dieci su cinquemila sono due notizie diverse, e chi apre la tab deve
+     vedere il denominatore prima del numeratore. */
+  var hTop="",h="";
 
   /* ---- LEAD (Tally) ---- */
   if(!SITO_T){
@@ -3936,7 +3939,7 @@ function renderSito(){
 
   /* ---- TRAFFICO (GA4) ---- */
   if(!SITO_G){
-    h+=sitoCarta("Traffico del sito &mdash; irec.it","fonte GA4",
+    hTop+=sitoCarta("Traffico del sito &mdash; irec.it","fonte GA4",
       sitoAvviso("<b>Non disponibile.</b> "+esc(sitoErrG||"fonte non raggiungibile")
         +"<br>Serve <code>GA4_REFRESH_TOKEN</code> su Vercel: un refresh token con scope "
         +"<code>analytics.readonly</code>, generato dall'OAuth Playground con lo stesso Client ID "
@@ -3951,7 +3954,7 @@ function renderSito(){
     rt+=sitoRiga("Contatti tracciati da GA4",m.lead);
     rt+=sitoRiga("Usi degli strumenti del sito",m.micro);
     if(SITO_T)rt+=sitoRigaConv("Lead Tally &divide; sessioni",(SITO_T.mesi||{}).lead,m.sessioni);
-    h+=sitoCarta("Traffico del sito &mdash; irec.it",
+    hTop+=sitoCarta("Traffico del sito &mdash; irec.it",
       "fonte <b>GA4</b> &middot; property "+esc(g.property||"")+" &middot; al "+esc(g.al||""),
       sitoTab(rt));
 
@@ -3998,7 +4001,7 @@ function renderSito(){
     }
   }
 
-  box.innerHTML=h;
+  box.innerHTML=hTop+h;
 }
 
 /* ================= DETTAGLIO CODICI SCONTO =================
