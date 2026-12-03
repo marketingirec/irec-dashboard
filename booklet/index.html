@@ -306,7 +306,9 @@ var BUD_RF={
    Le chiavi sono indici di riga, come in BUD_RF: "> Online" compare sei volte nella sezione e
    cercare per nome prenderebbe la riga sbagliata.
    Tre motivi, perche' cambia cosa si perde a nascondere: un duplicato non si perde affatto, un
-   derivabile si ricalcola a mente, uno zero perenne non ha mai detto niente. */
+   derivabile si ricalcola a mente, uno zero perenne non ha mai detto niente.
+   I due MER restano entrambi (riga 21 senza partner, riga 32 con): la differenza fra i due e'
+   quanto la rete vendita pesa sul ritorno della spesa, e con uno solo non si legge. */
 var RF_SEC = {
   19:'dup',   // > Online (Ecomm)                 = riga 28
   20:'dup',   // > Offline (Ecomm)                = riga 31
@@ -315,7 +317,6 @@ var RF_SEC = {
   34:'dup',   // > Spontaneo ... 20%              = riga 23. E il 20% nell'etichetta non e' vero:
   35:'dup',   // > Gestito Venditori 80%          = riga 24. a Novembre sono 83% e 17%.
   18:'der',   // Fatturato mese (online+offline)  = riga 27 meno i partner
-  21:'der',   // MER no Partner                   resta il MER TOT, riga 32
   5:'zero',   // ADV >> di cui Eventi             mai diverso da zero in tutto il 2026
   9:'zero',   // ADV > Altri canali               idem
   10:'zero',  // ADV Extra budget                 idem
