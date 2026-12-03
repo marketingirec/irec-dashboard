@@ -15,6 +15,9 @@
     },
     "api/bo-pratiche.js": {
       "maxDuration": 30
+    },
+    "api/conteggi-sales.js": {
+      "maxDuration": 60
     }
   }
 }

@@ -148,3 +148,52 @@ GROUP BY CloseDate ORDER BY CloseDate;
   - **Settembre RF resta vuoto**, non torna a un valore ufficiale: nel booklet `act[8]` delle righe RF e' `null`, il consuntivo di quel mese non c'e'. Vuoto e' il dato che abbiamo; i ~25.227 € / 155 ordini si leggono solo da ShopifyQL, che non alimenta `/api/rf`.
   - `r.fisso` **resta dov'e'**: le righe RF hanno `fisso:[9]`, cioe' ottobre, che e' dentro la finestra e verrebbe riscritto dal live. Quei valori sono accertati a mano e vanno protetti finche' ottobre non esce dalla finestra (dal 1° dicembre ci pensa la guardia).
   - Non e' aggirabile da codice: ShopifyQL legge tutto lo storico (per questo le ricariche e il fatturato per mese tornano) ma non porta lo sconto wallet ne' l'attribuzione per operatore, che serve per `gestito`/`spontaneo`. Lo scope si aggiunge dall'admin Shopify > Impostazioni > App e canali di vendita > app custom > configurazione API Admin; fatto quello, qui non si tocca niente e i numeri si riempiono da soli.
+
+## Conteggi sales (`/conteggi-sales`, dal 3/12/2026)
+
+Pagina per la sales manager: carica **un solo file** (il fatturato del mese di Alessio) e la
+pagina mette insieme Salesforce e Shopify **nella forma del foglio COMPENSI 2026**. Segue
+`compensi_sales_claude_code.md`.
+
+- **`/api/conteggi-sales?mese=AAAA-MM`** legge da Salesforce le Chiuso - Vinto / Chiuso - Pending
+  dei RecordType `IREC` e `Rintraccio_Facile` con le righe prodotto, e gli appuntamenti di
+  Natascia; da Shopify prende gli ordini del mese **gia' attribuiti al venditore** riusando
+  `venditore()` di `lib/shopify.js` (codice sconto, referral GoAffPro, tag), per non avere due
+  copie della stessa regola. A `lib/shopify.js` e' stato aggiunto `op`/`opKey`/`codici` su ogni
+  ordine: additivo, chi lo usava prima non cambia.
+- **Il fatturato non passa dal server**: si legge nel browser con SheetJS. Contiene nomi di
+  clienti e questo repo e' pubblico.
+- **Forma dell'uscita**: un blocco per operatore con le colonne vere del foglio (`ragioni
+  sociali fe` / `no fe` / `prodotti no fe` / `gettone` / `prt affidate` / `EURO`, Raffaella con
+  `Credit box / SPOT / NO FE`, Massimo con `pacchetti` e col doppio blocco Rintraccio
+  OFFLINE+ONLINE, gli altri con `indagini`), e dentro le celle **le stesse frasi** che la
+  manager scrive a mano: `CLIENTE (Prodotto)`, `... - NON FATTURATO, NON RICONOSCIUTO A
+  NOVEMBRE`, `Avv.to Filippo Manca (fatturato a Domus Area Soc. Coop., VND/2026/07786)`,
+  `DAVIDE CASELLI (#17301, link GoAffPro, codice BLACK22)`. Ogni blocco ha **Copia per il
+  foglio**: va negli appunti in TSV e incollato si spalma sulle colonne.
+  Le lettere di colonna mostrate sono quelle di **novembre 2026** e servono da promemoria: il
+  foglio cambia quasi ogni mese, l'intestazione vera va guardata prima di incollare.
+- **Cosa la pagina non fa, di proposito**: non scrive sul foglio COMPENSI (struttura che cambia
+  e formule da non toccare), non calcola le percentuali sul venduto (le mette il CEO), non
+  decide se riconoscere una vendita (la marca e la lascia alla manager).
+- **Gettone**: il potenziale e' automatico (Spot 10, Elite/Relax/Pro 30), il **maturato no**.
+  Dipende dalle pratiche affidate, e il foglio del Credit Advisor ha solo un si'/no piu' un
+  numero *dichiarato* in welcome call (vedi la nota in `altri-reparti/bo/js/bo-mesi.js`): la
+  casella si compila a mano e finisce nel CSV. Il "Pro 30 o 40" resta un punto aperto: qui 30.
+- **Abbinamento col fatturato**: nome normalizzato (via accenti, punteggiatura e forme
+  societarie) + importo, poi solo nome, poi solo importo; ogni fattura si usa una volta sola e
+  quelle rimaste finiscono in *Fatture non attribuite* (a novembre e' il caso di Allcore
+  S.p.A.). Niente fuzzy spinto: un falso abbinamento qui vuol dire riconoscere soldi a chi non
+  li ha fatti.
+- **Due trappole trovate provando** (3/12/2026): SheetJS legge `593,30` di un **CSV** come
+  **59.330** (prende la virgola per separatore delle migliaia) e `1.250,00` come **1,25** —
+  percio' i .csv si leggono con `raw:true` e i numeri li interpreta `numero()`. E `it-IT`
+  raggruppa le migliaia solo da 10.000 in su (`1250,00`), mentre il foglio scrive sempre
+  `1.250,00`: serve `useGrouping:"always"`.
+- **Natascia**: la pagina mostra **tutti e due** i conteggi, con e senza le perse
+  "NON INTERESSATO / NON HA RISPOSTO" (novembre: 49 e 47, gli stessi numeri del documento), e
+  non sceglie.
+- **Rintraccio online e finestra 60 giorni**: per il mese appena chiuso va bene; per un mese
+  piu' vecchio Shopify non consegna gli ordini e la pagina lo **dice**, invece di mostrare zero.
+- Provata il 3/12/2026 su mock coi record veri di novembre (76 righe, 23 FE + 50 no FE + 3
+  pending): il TOT OFFLINE di Massimo torna **4.832,25**, identico al foglio.

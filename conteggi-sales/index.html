@@ -1,0 +1,792 @@
+<!doctype html><html lang="it"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>IREC &middot; Conteggi sales</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AE%3C/text%3E%3C/svg%3E">
+<style>
+/* Stessi colori, bordi e ombre della dashboard e della homepage: copiati, non somiglianti.
+   Se li' cambia un colore va cambiato anche qui. */
+:root{
+  --ground:#F6F8FB; --surface:#FFFFFF; --surface-2:#FBFCFE; --border:#E3E8EF;
+  --ink:#1A2230; --muted:#5B6675; --faint:#8A94A6;
+  --accent:#2563C9; --accent-soft:#E7EFFB;
+  --good:#12885A; --bad:#D1435B; --warn:#B8791C;
+  --shadow:0 1px 2px rgba(20,30,50,.05),0 8px 24px -12px rgba(20,30,50,.14);
+  --radius:12px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0E141F; --surface:#151E2C; --surface-2:#111927; --border:#26303F;
+  --ink:#E9EDF3; --muted:#9AA6B6; --faint:#6C7889;
+  --accent:#5C9BF0; --accent-soft:#18293F;
+  --good:#3AC489; --bad:#F0748A; --warn:#E0A94B;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px -14px rgba(0,0,0,.6);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ground:#0E141F; --surface:#151E2C; --surface-2:#111927; --border:#26303F;
+  --ink:#E9EDF3; --muted:#9AA6B6; --faint:#6C7889;
+  --accent:#5C9BF0; --accent-soft:#18293F;
+  --good:#3AC489; --bad:#F0748A; --warn:#E0A94B;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px -14px rgba(0,0,0,.6);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;padding:22px 20px 70px}
+header.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--border);margin-bottom:22px}
+.brand h1{margin:0;font-size:22px;letter-spacing:-.02em;font-weight:680}
+.brand p{margin:5px 0 0;color:var(--muted);font-size:13px;max-width:70ch}
+.head-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+a.torna{color:var(--muted);text-decoration:none;font-size:13px;font-weight:560;border:1px solid var(--border);background:var(--surface);padding:7px 12px;border-radius:9px}
+a.torna:hover{color:var(--ink)}
+.iconbtn{border:1px solid var(--border);background:var(--surface);color:var(--muted);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:15px;display:grid;place-items:center}
+.iconbtn:hover{color:var(--ink)}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+.card-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.card-h h2{margin:0;font-size:14px;font-weight:680;letter-spacing:-.01em}
+.card-b{padding:14px 16px}
+.card-b.scroll{overflow-x:auto}
+.hint{color:var(--muted);font-size:12px}
+
+button.main{border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:620;padding:8px 14px;border-radius:9px;cursor:pointer}
+button.main:disabled{opacity:.5;cursor:default}
+button.ghost{border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:560;padding:8px 13px;border-radius:9px;cursor:pointer}
+button.ghost:hover{border-color:var(--accent);color:var(--accent)}
+select,input[type=text],input[type=number]{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+
+/* la zona in cui si trascina il file di Alessio */
+#drop{border:2px dashed var(--border);border-radius:var(--radius);padding:26px 18px;text-align:center;background:var(--surface-2);cursor:pointer;transition:border-color .15s,background .15s}
+#drop:hover,#drop.on{border-color:var(--accent);background:var(--accent-soft)}
+#drop b{display:block;font-size:15px;margin-bottom:4px}
+#drop span{color:var(--muted);font-size:12.5px}
+
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:10.5px;font-weight:720;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);position:sticky;top:0}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+td.l{white-space:normal;max-width:330px}
+tr.scartata td{opacity:.55;text-decoration:line-through}
+tbody tr:hover{background:var(--surface-2)}
+.tot td{font-weight:800;border-top:2px solid var(--border);background:var(--surface-2)}
+.pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);background:var(--surface)}
+.pill.ok{color:var(--good);border-color:var(--good)}
+.pill.no{color:var(--bad);border-color:var(--bad)}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.fe{color:var(--accent);border-color:var(--accent)}
+.op-h{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin:0 0 8px;padding:0 2px}
+.op-h h3{margin:0;font-size:15px;font-weight:700}
+.op-h .num{font-size:13px;color:var(--muted)}
+.avviso{border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);color:var(--ink);border-radius:10px;padding:10px 13px;font-size:12.5px;margin-bottom:10px}
+.errore{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.vuoto{color:var(--muted);padding:16px;text-align:center}
+.passo{display:flex;gap:10px;align-items:flex-start;margin-bottom:9px}
+.passo i{flex:none;width:21px;height:21px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-style:normal;font-size:11.5px;font-weight:800;display:grid;place-items:center;margin-top:1px}
+pre.riep{white-space:pre-wrap;font:inherit;font-size:12.5px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:13px;margin:0;max-height:420px;overflow:auto}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+@media(max-width:640px){.wrap{padding:16px 12px 50px}td.l{max-width:200px}}
+</style>
+</head><body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <h1>Conteggi sales &middot; <span id="titoloMese">&mdash;</span></h1>
+    <p>Carica il file del fatturato di Alessio: il resto (Salesforce e Shopify) lo prende da s&eacute;. La pagina <b>calcola e confronta</b>, non scrive sul foglio COMPENSI e non applica le percentuali sul venduto.</p>
+  </div>
+  <div class="head-tools">
+    <a class="torna" href="/homepage/">&larr; Punto di partenza</a>
+    <button class="iconbtn" id="tema" title="Chiaro / scuro">&#9681;</button>
+  </div>
+</header>
+
+<div class="card">
+  <div class="card-h">
+    <h2>1 &middot; Mese e dati automatici</h2>
+    <span class="hint" id="statoApi">&nbsp;</span>
+  </div>
+  <div class="card-b">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <label class="hint">Mese di competenza <select id="mese"></select></label>
+      <button class="main" id="carica">Leggi Salesforce e Shopify</button>
+      <span class="hint" id="riassuntoApi"></span>
+    </div>
+    <div id="avvisiApi" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-h">
+    <h2>2 &middot; Fatturato del mese (file di Alessio)</h2>
+    <span class="hint" id="statoFile">nessun file caricato</span>
+  </div>
+  <div class="card-b">
+    <div id="drop" tabindex="0" role="button" aria-label="Carica il file del fatturato">
+      <b>Trascina qui <span id="nomeAtteso">il file del mese</span>, o clicca per sceglierlo</b>
+      <span>.xlsx o .csv &middot; resta nel browser, non viene caricato da nessuna parte</span>
+    </div>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+    <div id="avvisiFile" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<div id="risultati" hidden>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>3 &middot; Riepilogo</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" id="csv">Scarica CSV</button>
+        <button class="ghost" id="copiaRiep">Copia riepilogo per la manager</button>
+      </div>
+    </div>
+    <div class="card-b scroll"><table id="tabRiepilogo"></table></div>
+  </div>
+
+  <div id="operatori"></div>
+
+  <div class="card">
+    <div class="card-h"><h2>Natascia &middot; appuntamenti erogati</h2><span class="hint" id="natHint"></span></div>
+    <div class="card-b scroll"><table id="tabNatascia"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Fatture non attribuite</h2><span class="hint">righe del file di Alessio che nessuna vendita ha reclamato</span></div>
+    <div class="card-b scroll"><table id="tabOrfane"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Da decidere</h2><span class="hint">punti che il documento lascia aperti, o che questo mese non tornano</span></div>
+    <div class="card-b"><pre class="riep" id="daDecidere"></pre></div>
+  </div>
+
+</div>
+
+<div class="card" id="istruzioni">
+  <div class="card-h"><h2>Come funziona</h2></div>
+  <div class="card-b">
+    <div class="grid2">
+      <div>
+        <div class="passo"><i>1</i><div>Scegli il mese e premi <b>Leggi Salesforce e Shopify</b>. Arrivano il venduto FE, i pending, i prodotti no FE col gettone potenziale, il Rintraccio offline e online e gli appuntamenti di Natascia.</div></div>
+        <div class="passo"><i>2</i><div>Trascina il file del fatturato. Viene letto <b>nel browser</b>: i nomi dei clienti non passano dal server.</div></div>
+        <div class="passo"><i>3</i><div>Ogni vendita viene cercata nel fatturato per nome normalizzato e per importo. Quelle che non si trovano restano marcate <b>NON FATTURATO</b>, non vengono tolte.</div></div>
+        <div class="passo"><i>4</i><div>Copi il riepilogo, controlli i casi segnalati e riporti i numeri sul foglio COMPENSI.</div></div>
+      </div>
+      <div>
+        <p class="hint" style="margin-top:0"><b>Quello che la pagina non fa, di proposito.</b> Non scrive sul foglio COMPENSI: la struttura cambia quasi ogni mese e le formule sono da non toccare, scriverci da qui sarebbe il modo pi&ugrave; veloce per rovinare il lavoro di qualcun altro. Non calcola le percentuali sul venduto, che le applica il CEO. Non decide se riconoscere una vendita: la marca e la lascia a te.</p>
+        <p class="hint"><b>Il gettone maturato non &egrave; automatico.</b> Il gettone potenziale s&igrave; (Spot&nbsp;10, Elite/Relax/Pro&nbsp;30), ma il maturato dipende dalle <b>pratiche affidate</b>, e il foglio del Credit Advisor ha solo un s&igrave;/no pi&ugrave; un numero <i>dichiarato</i> in welcome call. Per lo Spot basta il s&igrave;; per l&rsquo;Elite serve il tuo controllo. La colonna si compila a mano e resta nel CSV.</p>
+        <p class="hint"><b>Rintraccio online:</b> Shopify consegna a quest&rsquo;app solo gli ultimi 60 giorni di ordini (manca lo scope <code>read_all_orders</code>). Per il mese appena chiuso va bene; per un mese pi&ugrave; vecchio la pagina lo dice invece di mostrare zero.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+"use strict";
+/* ============================================================================
+   Conteggi sales. Un file solo, niente dipendenze oltre a SheetJS per leggere
+   l'.xlsx di Alessio. Il fatturato NON lascia il browser: contiene nomi di
+   clienti e questo repo e' pubblico.
+   Le regole sono quelle di compensi_sales_claude_code.md. Dove il documento
+   lascia una decisione aperta, la pagina mostra il caso e non sceglie.
+   ========================================================================== */
+
+var MESI = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+var DATI = null;      // risposta di /api/conteggi-sales
+var FATT = null;      // { righe:[...], nome, colonne }
+var ABBINA = null;    // esito dell'incrocio
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function eur(v){ return v==null ? "&mdash;" : eurTesto(v); }   // una sola formattazione in tutta la pagina
+function nf(v){ return v==null ? "&mdash;" : Number(v).toLocaleString("it-IT"); }
+
+/* Nome normalizzato per l'abbinamento: via accenti, forme societarie e punteggiatura.
+   "Pawar 7 S.r.l." e "PAWAR 7 SRL" devono cadere sulla stessa chiave, altrimenti meta'
+   delle fatture risulta non trovata e la pagina diventa inutile. */
+var FORME = /\b(s\.?r\.?l\.?s?|s\.?p\.?a|s\.?a\.?s|s\.?n\.?c|soc(?:ieta)?\s*coop(?:erativa)?|societa|ss|sc|scarl|impresa individuale|ditta individuale)\b/g;
+function norm(s){
+  return String(s==null?"":s)
+    .normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g," ")
+    .replace(FORME," ")
+    .replace(/\s+/g," ").trim();
+}
+/* Due nomi si somigliano se uno contiene l'altro parola per parola: "domus area" sta
+   dentro "domus area soc coop". Niente fuzzy spinto: un falso abbinamento qui vuol dire
+   riconoscere soldi a chi non li ha fatti, meglio un "non trovato" da guardare a mano. */
+function simile(a,b){
+  if(!a||!b) return false;
+  if(a===b) return true;
+  var pa=a.split(" "), pb=b.split(" ");
+  var piccolo = pa.length<=pb.length ? pa : pb, grande = pa.length<=pb.length ? pb : pa;
+  if(piccolo.length<2) return false;
+  return piccolo.every(function(w){ return w.length<3 || grande.indexOf(w)>=0; });
+}
+var vicino = function(a,b){ return a!=null && b!=null && Math.abs(a-b) <= Math.max(0.02, Math.abs(a)*0.005); };
+
+/* ---------- tema ---------- */
+(function(){
+  var t=null; try{ t=localStorage.getItem("irec_tema"); }catch(e){}
+  if(t) document.documentElement.setAttribute("data-theme",t);
+  $("tema").addEventListener("click",function(){
+    var cur=document.documentElement.getAttribute("data-theme");
+    var scuro = cur ? cur==="dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+    var nuovo = scuro ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme",nuovo);
+    try{ localStorage.setItem("irec_tema",nuovo); }catch(e){}
+  });
+})();
+
+/* ---------- selettore del mese: parte dal mese scorso, che e' quello che si chiude ---------- */
+(function(){
+  var oggi=new Date(), sel=$("mese"), h="";
+  for(var k=0;k<18;k++){
+    var d=new Date(oggi.getFullYear(), oggi.getMonth()-k, 1);
+    var v=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    h+='<option value="'+v+'">'+MESI[d.getMonth()]+" "+d.getFullYear()+"</option>";
+  }
+  sel.innerHTML=h;
+  sel.selectedIndex=1;                       // il mese scorso
+  var q=new URLSearchParams(location.search).get("mese");
+  if(q && sel.querySelector('option[value="'+q+'"]')) sel.value=q;
+  sel.addEventListener("change",function(){ titolo(); DATI=null; ABBINA=null; $("risultati").hidden=true; $("riassuntoApi").textContent=""; });
+  titolo();
+  function titolo(){
+    var p=sel.value.split("-");
+    $("titoloMese").textContent = MESI[+p[1]-1]+" "+p[0];
+    $("nomeAtteso").textContent = "il fatturato di "+MESI[+p[1]-1]+" "+p[0];
+  }
+})();
+
+/* ---------- 1. Salesforce + Shopify ---------- */
+$("carica").addEventListener("click",function(){
+  var mese=$("mese").value;
+  $("carica").disabled=true; $("statoApi").textContent="Leggo…"; $("avvisiApi").innerHTML="";
+  fetch("/api/conteggi-sales?mese="+encodeURIComponent(mese),{cache:"no-store"})
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
+    .then(function(x){
+      $("carica").disabled=false;
+      if(!x.ok || x.j.error){
+        $("statoApi").textContent="";
+        avvisi($("avvisiApi"), [x.j.error || ("errore "+x.ok)], true);
+        return;
+      }
+      DATI=x.j; $("statoApi").textContent="Letto: "+DATI.letto;
+      var nFE=DATI.righe.filter(function(r){return r.tipo==="FE";}).length;
+      var nNo=DATI.righe.filter(function(r){return r.tipo==="noFE";}).length;
+      var nOn=(DATI.online||[]).length;
+      $("riassuntoApi").textContent = nFE+" vendite FE · "+nNo+" prodotti no FE · "+DATI.righe.filter(function(r){return r.linea==="RF";}).length+" Rintraccio offline · "+nOn+" ordini online";
+      avvisi($("avvisiApi"), DATI.avvisi||[], false);
+      ricalcola();
+    })
+    .catch(function(e){ $("carica").disabled=false; $("statoApi").textContent=""; avvisi($("avvisiApi"),[String(e)],true); });
+});
+function avvisi(box, lista, grave){
+  box.innerHTML = (lista||[]).map(function(t){ return '<div class="avviso'+(grave?" errore":"")+'">'+esc(t)+"</div>"; }).join("");
+}
+
+/* ---------- 2. il file di Alessio ---------- */
+(function(){
+  var drop=$("drop"), inp=$("file");
+  drop.addEventListener("click",function(){ inp.click(); });
+  drop.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); inp.click(); } });
+  ["dragenter","dragover"].forEach(function(ev){ drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.add("on"); }); });
+  ["dragleave","drop"].forEach(function(ev){ drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.remove("on"); }); });
+  drop.addEventListener("drop",function(e){ if(e.dataTransfer.files[0]) leggi(e.dataTransfer.files[0]); });
+  inp.addEventListener("change",function(){ if(inp.files[0]) leggi(inp.files[0]); });
+})();
+
+/* Le intestazioni del file cambiano di mese in mese (maiuscole, spazi, a volte una parola
+   in piu'): si cercano per contenuto e non per posizione, e se una colonna non si trova
+   la pagina lo dice invece di far finta di aver letto. */
+var COLONNE = [
+  { k:"numero",   re:/\bnumero\b/i,                      obbl:true  },
+  { k:"cliente",  re:/nome\s*visualizzato|partner|client/i, obbl:true },
+  { k:"data",     re:/data\s*fattura|^data$/i,            obbl:false },
+  { k:"nota",     re:/nota\s*interna|^nota/i,             obbl:false },
+  { k:"imponibile", re:/imponibile/i,                     obbl:true  }
+];
+function leggi(f){
+  $("statoFile").textContent="leggo "+f.name+"…"; $("avvisiFile").innerHTML="";
+  var fr=new FileReader();
+  fr.onerror=function(){ $("statoFile").textContent=""; avvisi($("avvisiFile"),["Non sono riuscito a leggere il file."],true); };
+  fr.onload=function(){
+    try{
+      /* Il CSV si legge come testo puro (raw:true). Senza, SheetJS interpreta "593,30"
+         all'americana e lo trasforma in 59.330, e "1.250,00" in 1,25: numeri sbagliati che
+         poi fanno fallire anche l'abbinamento con le vendite, in silenzio. Sull'.xlsx il
+         problema non esiste, i numeri sono gia' numeri. */
+      var csv = /\.csv$/i.test(f.name);
+      var wb = XLSX.read(fr.result, csv ? {type:"array",raw:true} : {type:"array",cellDates:true});
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      var mat = XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+      /* L'intestazione non e' per forza la prima riga: si cerca la prima riga che contiene
+         almeno due delle colonne obbligatorie. */
+      var iHead=-1, mappa=null;
+      for(var i=0;i<Math.min(mat.length,25);i++){
+        var m=mappaColonne(mat[i]);
+        if(m && m.numero!=null && m.imponibile!=null){ iHead=i; mappa=m; break; }
+      }
+      if(iHead<0) throw new Error("non trovo le intestazioni: servono almeno una colonna 'Numero' e una 'Imponibile'");
+      var righe=[];
+      for(var r=iHead+1;r<mat.length;r++){
+        var row=mat[r]; if(!row) continue;
+        var imp=numero(row[mappa.imponibile]);
+        var cli=String(row[mappa.cliente]==null?"":row[mappa.cliente]).trim();
+        var num=String(row[mappa.numero]==null?"":row[mappa.numero]).trim();
+        if(!cli && !num) continue;
+        if(imp==null) continue;
+        righe.push({
+          numero:num, cliente:cli, norm:norm(cli),
+          data: mappa.data!=null ? testoData(row[mappa.data]) : "",
+          nota: mappa.nota!=null ? String(row[mappa.nota]==null?"":row[mappa.nota]).trim() : "",
+          imponibile: imp, usata:false
+        });
+      }
+      if(!righe.length) throw new Error("ho trovato le intestazioni ma nessuna riga con un imponibile");
+      FATT={ righe:righe, nome:f.name };
+      $("statoFile").textContent = f.name+" · "+righe.length+" righe";
+      var mancanti=COLONNE.filter(function(c){ return !c.obbl && mappa[c.k]==null; }).map(function(c){ return c.k; });
+      if(mancanti.length) avvisi($("avvisiFile"),["Colonne non trovate nel file: "+mancanti.join(", ")+". L'abbinamento funziona lo stesso, ma nel riepilogo quelle informazioni mancheranno."],false);
+      ricalcola();
+    }catch(e){
+      FATT=null; $("statoFile").textContent="";
+      avvisi($("avvisiFile"),["File non leggibile: "+((e&&e.message)||e)],true);
+    }
+  };
+  fr.readAsArrayBuffer(f);
+}
+function mappaColonne(row){
+  if(!row) return null;
+  var m={}, trovate=0;
+  COLONNE.forEach(function(c){ m[c.k]=null; });
+  row.forEach(function(cel,i){
+    var t=String(cel==null?"":cel);
+    COLONNE.forEach(function(c){ if(m[c.k]==null && c.re.test(t)){ m[c.k]=i; trovate++; } });
+  });
+  return trovate>=2 ? m : null;
+}
+function numero(v){
+  if(v==null||v==="") return null;
+  if(typeof v==="number") return isFinite(v)?v:null;
+  var s=String(v).replace(/[^\d,.\-]/g,"");
+  if(!s) return null;
+  /* 1.234,56 all'italiana contro 1234.56: decide l'ultimo separatore che compare. */
+  var vir=s.lastIndexOf(","), pun=s.lastIndexOf(".");
+  if(vir>pun) s=s.replace(/\./g,"").replace(",",".");
+  else s=s.replace(/,/g,"");
+  var n=parseFloat(s);
+  return isFinite(n)?n:null;
+}
+function testoData(v){
+  if(v==null||v==="") return "";
+  if(v instanceof Date) return v.toISOString().slice(0,10);
+  return String(v).trim();
+}
+
+/* ---------- 3. l'incrocio ---------- */
+function ricalcola(){
+  if(!DATI){ return; }
+  $("risultati").hidden=false;
+
+  // ogni riga di vendita cerca la sua fattura; le fatture gia' prese non si riusano
+  if(FATT) FATT.righe.forEach(function(f){ f.usata=false; });
+  var righe = DATI.righe.map(function(r){ return Object.assign({},r); });
+
+  righe.forEach(function(r){ r.fattura = FATT ? cerca(r.cliente, r.importo) : null; });
+  // l'online: stesso trattamento, per nome cliente e per importo netto
+  var online = (DATI.online||[]).map(function(o){ return Object.assign({},o); });
+  online.forEach(function(o){ o.fattura = FATT ? cerca(o.cliente, o.netto) : null; });
+
+  ABBINA = { righe:righe, online:online };
+  disegnaRiepilogo(); disegnaOperatori(); disegnaNatascia(); disegnaOrfane(); disegnaDaDecidere();
+}
+function cerca(cliente, importo){
+  if(!FATT) return null;
+  var n=norm(cliente);
+  // prima per nome + importo, poi per solo nome, poi per solo importo (il cliente fatturato
+  // puo' essere un'altra ragione sociale: il documento cita Avv.to Manca -> Domus Area)
+  var esatta=null, perNome=null, perImporto=null;
+  FATT.righe.forEach(function(f){
+    if(f.usata) return;
+    var sn = simile(n, f.norm), si = vicino(importo, f.imponibile);
+    if(sn && si && !esatta) esatta=f;
+    else if(sn && !perNome) perNome=f;
+    else if(si && !perImporto) perImporto=f;
+  });
+  var scelta = esatta || perNome || perImporto;
+  if(!scelta) return null;
+  scelta.usata=true;
+  return { f:scelta, come: esatta ? "nome+importo" : (perNome ? "solo nome" : "solo importo") };
+}
+
+/* ---------- riepilogo ---------- */
+function disegnaRiepilogo(){
+  var per={};
+  function acc(op,campo,v){ if(!per[op]) per[op]={feN:0,feE:0,noFE:0,gettPot:0,pendN:0,pendE:0,rfOffN:0,rfOffE:0,rfOnN:0,rfOnE:0,nonFatt:0}; per[op][campo]+= (v==null?0:v); }
+  ABBINA.righe.forEach(function(r){
+    if(r.scarta) return;
+    var op=r.op;
+    if(r.linea==="RF"){ acc(op,"rfOffN",1); acc(op,"rfOffE",r.importo); }
+    else if(r.tipo==="FE"){ acc(op,"feN",1); acc(op,"feE",r.importo); }
+    else if(r.tipo==="noFE"){ acc(op,"noFE",1); acc(op,"gettPot", r.gettone&&r.gettone.valore||0); }
+    else { acc(op,"pendN",1); acc(op,"pendE", r.fattura ? r.importo : 0); }
+    if(!r.fattura && r.importo>0) acc(op,"nonFatt",1);
+  });
+  ABBINA.online.forEach(function(o){ if(o.op){ acc(o.op,"rfOnN",1); acc(o.op,"rfOnE",o.netto); } });
+
+  var ops=Object.keys(per).sort();
+  var h='<thead><tr><th class="l">Operatore</th><th>FE n.</th><th>FE &euro;</th><th>Pending fatt. &euro;</th><th>no FE</th><th>Gettone pot.</th><th>RF offline &euro;</th><th>RF online &euro;</th><th>Non fatturate</th></tr></thead><tbody>';
+  var t={feN:0,feE:0,pendE:0,noFE:0,gettPot:0,rfOffE:0,rfOnE:0,nonFatt:0};
+  ops.forEach(function(o){
+    var p=per[o];
+    Object.keys(t).forEach(function(k){ t[k]+=p[k]||0; });
+    h+='<tr><td class="l"><b>'+esc(o)+'</b></td><td>'+nf(p.feN)+"</td><td>"+eur(p.feE)+"</td><td>"+eur(p.pendE)+"</td><td>"+nf(p.noFE)+"</td><td>"+eur(p.gettPot)+"</td><td>"+eur(p.rfOffE)+"</td><td>"+eur(p.rfOnE)+"</td><td>"+
+      (p.nonFatt? '<span class="pill no">'+p.nonFatt+"</span>" : '<span class="hint">&mdash;</span>')+"</td></tr>";
+  });
+  h+='<tr class="tot"><td class="l">Totale</td><td>'+nf(t.feN)+"</td><td>"+eur(t.feE)+"</td><td>"+eur(t.pendE)+"</td><td>"+nf(t.noFE)+"</td><td>"+eur(t.gettPot)+"</td><td>"+eur(t.rfOffE)+"</td><td>"+eur(t.rfOnE)+"</td><td>"+nf(t.nonFatt)+"</td></tr>";
+  $("tabRiepilogo").innerHTML=h+"</tbody>";
+}
+
+/* ---------- i blocchi, nella forma del foglio COMPENSI ----------
+   Non una tabella qualunque: le stesse colonne del foglio del mese, nello stesso ordine e
+   con le stesse frasi dentro le celle ("CLIENTE (Prodotto)", "- NON FATTURATO, NON
+   RICONOSCIUTO A NOVEMBRE", "(#17206)"), cosi' un blocco si copia e si incolla al suo posto.
+   La struttura del foglio cambia quasi ogni mese: le lettere di colonna qui sotto sono
+   quelle di novembre 2026 e servono da promemoria, non da verita'. Prima di incollare si
+   guarda l'intestazione vera. */
+var OPERATORI = [
+  { sf:"Elisa Passeri",       foglio:"ELISA",        irec:"venditore", rf:"indagini",   colIrec:"B–G",  colRf:"AJ–AK" },
+  { sf:"Raffaella",           foglio:"Raffaella",    irec:"raffaella",                  colIrec:"H–K" },
+  { sf:"Federica Sbrega",     foglio:"FEDERICA",     irec:"venditore", rf:"indagini",   colIrec:"L–Q",  colRf:"AN–AO" },
+  { sf:"Massimiliano Casoni", foglio:"MASSIMILIANO", irec:"venditore", rf:"indagini",   colIrec:"R–W",  colRf:"AL–AM" },
+  { sf:"Massimo Zaccaria",    foglio:"MASSIMO",      irec:"pacchetti", rf:"rintraccio", colIrec:"AA–AB",colRf:"AD–AE" },
+  { sf:"Rosita Stagliano",    foglio:"ROSITA",                         rf:"indagini",   colRf:"AF–AG" },
+  { sf:"Lorenzo P",           foglio:"LORENZO",                        rf:"indagini",   colRf:"AH–AI" }
+];
+function schedaDi(sf){
+  for(var i=0;i<OPERATORI.length;i++) if(OPERATORI[i].sf===sf) return OPERATORI[i];
+  return { sf:sf, foglio:sf, irec:"venditore", rf:"indagini", nuovo:true };
+}
+var MESE_MAI = function(){ var p=DATI.mese.split("-"); return MESI[+p[1]-1].toUpperCase(); };
+
+/* --- il testo che finisce nella cella, uguale a quello che la manager scrive a mano --- */
+function prodottoBreve(r){
+  var n = r.prodotti.map(function(p){return p.nome;}).join(" + ");
+  return n.replace(/\s*no\s*fe\s*$/i,"").trim();
+}
+function cellaFE(r){
+  /* Su Incassi Intelligenti l'etichetta la mette la cella ("INCASSI INTELLIGENTI Premium"),
+     quindi dal nome del prodotto si toglie la parte che ripeterebbe: altrimenti verrebbe
+     "INCASSI INTELLIGENTI Incassi Intelligenti - Premium". */
+  var p = prodottoBreve(r);
+  if(r.incassi) p = "INCASSI INTELLIGENTI " + p.replace(/incassi\s+intelligenti\s*[-–]?\s*/i,"").trim();
+  var base = (r.cliente||r.nomeOpp) + (p?" ("+p+")":"");
+  if(r.tipo==="pendingPag" && !r.fattura)
+    return (r.cliente||r.nomeOpp) + " (" + p + " " + eurCorto(r.importo) + " € - SF Chiuso Pending) - NON FATTURATO, NON RICONOSCIUTO A " + MESE_MAI();
+  if(r.tipo==="FE" && !r.fattura && FATT) return base + " - NON FATTURATO A " + MESE_MAI();
+  return base;
+}
+/* 1.788 e non 1.788,00: nel foglio gli importi dentro le frasi si scrivono cosi'. */
+function eurCorto(v){ return eurTesto(v).replace(/,00$/,""); }
+function cellaRfOffline(r){
+  /* Un Chiuso - Pending con un importo segue la stessa regola di IREC: si riconosce solo se
+     e' nel fatturato. Nel foglio di novembre e' scritto cosi' su Long Srl e Immobiliare
+     Caracalla, con la cella EURO lasciata vuota. */
+  if(r.tipo==="pendingPag" && !r.fattura)
+    return (r.cliente||r.nomeOpp) + " (" + eurCorto(r.importo) + " € - SF Chiuso Pending) - NON FATTURATO, NON RICONOSCIUTO A " + MESE_MAI();
+  var t = r.cliente||r.nomeOpp;
+  /* Il cliente fatturato puo' essere un'altra ragione sociale (il documento cita
+     Avv.to Manca -> Domus Area): quando l'abbinamento e' avvenuto su un nome diverso lo si
+     scrive nella cella, com'e' scritto nel foglio di novembre. */
+  if(r.fattura && r.fattura.come!=="nome+importo") t += " (fatturato a " + r.fattura.f.cliente + (r.fattura.f.numero?", "+r.fattura.f.numero:"") + ")";
+  if(!r.fattura && FATT) t += " - NON FATTURATO A " + MESE_MAI();
+  return t;
+}
+function cellaOnline(o){
+  var extra = [];
+  if(o.ordine) extra.push(o.ordine);
+  if(o.daLink) extra.push("link GoAffPro");
+  (o.codici||[]).forEach(function(c){ if(c) extra.push("codice "+c); });
+  var t = (o.cliente||"(senza nome)") + (extra.length?" ("+extra.join(", ")+")":"");
+  if(!o.fattura && FATT) t += " - NON FATTURATO A " + MESE_MAI();
+  return t;
+}
+function eurTesto(v){ return v==null?"":Number(v).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"}); }
+/* useGrouping "always" perche' it-IT di suo raggruppa solo da 10.000 (1250,00 invece di 1.250,00),
+   mentre il foglio scrive sempre il punto delle migliaia. */
+function eurSimbolo(v){ return v==null?"":"€ "+eurTesto(v); }
+
+/* --- costruzione dei blocchi --- */
+function bloccoIrecVenditore(sc, righe){
+  var fe = righe.filter(function(r){ return r.linea==="IREC" && !r.scarta && (r.tipo==="FE"||r.tipo==="pendingPag"); });
+  var no = righe.filter(function(r){ return r.linea==="IREC" && !r.scarta && r.tipo==="noFE"; });
+  var n = Math.max(fe.length, no.length, 1), ri = [];
+  for(var k=0;k<n;k++){
+    var f = fe[k], x = no[k];
+    ri.push([
+      f ? cellaFE(f) : "",
+      x ? (x.cliente||x.nomeOpp) : "",
+      x ? (x.prodotti.map(function(p){return p.nome;}).join(" + ").toUpperCase()) : "",   // nel foglio e' in maiuscolo
+      x && x.gettone && x.gettone.valore!=null ? eurSimbolo(x.gettone.valore) : "",
+      x ? { prat:x } : "",
+      f ? (f.tipo==="pendingPag" && !f.fattura ? "" : eurTesto(f.importo)) : ""
+    ]);
+  }
+  return { tit:"IREC &middot; "+esc(sc.foglio), col:sc.colIrec,
+           intest:["ragioni sociali fe","ragioni sociali no fe","prodotti no fe","gettone","prt affidate","EURO"],
+           righe:ri, somma:[null,null,null,3,4,5], dati:{fe:fe,no:no} };
+}
+function bloccoRaffaella(sc, righe){
+  var v = righe.filter(function(r){ return r.linea==="IREC" && !r.scarta; });
+  var ri = v.map(function(r){
+    var p = prodottoBreve(r);
+    return [ /credit\s*box/i.test(p)?(r.cliente||r.nomeOpp):"", /spot/i.test(p)?(r.cliente||r.nomeOpp):"",
+             r.tipo==="noFE"?(r.cliente||r.nomeOpp):"", r.tipo==="noFE"?"":eurTesto(r.importo) ];
+  });
+  if(!ri.length) ri=[["","","",""]];
+  return { tit:"IREC &middot; Raffaella", col:sc.colIrec, intest:["Credit box","SPOT","NO FE","EURO"], righe:ri, somma:[null,null,null,3] };
+}
+function bloccoPacchetti(sc, righe){
+  var v = righe.filter(function(r){ return r.linea==="IREC" && !r.scarta; });
+  var ri = v.map(function(r){ return [ cellaFE(r), (r.tipo==="pendingPag"&&!r.fattura)?"":eurTesto(r.importo) ]; });
+  if(!ri.length) ri=[["",""]];
+  return { tit:"IREC &middot; "+esc(sc.foglio)+" (pacchetti)", col:sc.colIrec, intest:["pacchetti","EURO"], righe:ri, somma:[null,1],
+           nota:"Le vendite IREC di Massimo vanno qui, non in Rintraccio, e solo se sono nel fatturato." };
+}
+function bloccoRintraccio(sc, off, on){
+  var rOff = off.map(function(r){ return [ cellaRfOffline(r), (r.tipo==="pendingPag" && !r.fattura) ? "" : eurSimbolo(r.importo) ]; });
+  var rOn  = on.map(function(o){ return [ cellaOnline(o), eurTesto(o.netto)+" €" ]; });
+  return { tit:"Rintraccio &middot; "+esc(sc.foglio), col:sc.colRf, intest:["Rintraccio","EURO"],
+           sezioni:[{et:"OFFLINE", righe:rOff.length?rOff:[["",""]], tot:off.reduce(function(s,r){return s + ((r.tipo==="pendingPag" && !r.fattura) ? 0 : r.importo);},0)},
+                    {et:"ONLINE",  righe:rOn.length?rOn:[["",""]],  tot:on.reduce(function(s,o){return s+o.netto;},0)}] };
+}
+function bloccoIndagini(sc, off, on){
+  var ri = off.map(function(r){ return [ cellaRfOffline(r), (r.tipo==="pendingPag" && !r.fattura) ? "" : eurSimbolo(r.importo) ]; })
+    .concat(on.map(function(o){ return [ cellaOnline(o), eurTesto(o.netto)+" €" ]; }));
+  if(!ri.length) ri=[["",""]];
+  return { tit:"Rintraccio &middot; "+esc(sc.foglio)+" (indagini)", col:sc.colRf, intest:["indagini","EURO"], righe:ri, somma:[null,1] };
+}
+
+function disegnaOperatori(){
+  var perOp={};
+  ABBINA.righe.forEach(function(r){ (perOp[r.op]=perOp[r.op]||{v:[],o:[]}).v.push(r); });
+  ABBINA.online.forEach(function(o){ var k=o.op||"__senza__"; (perOp[k]=perOp[k]||{v:[],o:[]}).o.push(o); });
+
+  var ordine = OPERATORI.map(function(x){return x.sf;});
+  var nomi = Object.keys(perOp).filter(function(k){ return k!=="__senza__"; })
+    .sort(function(a,b){ var ia=ordine.indexOf(a), ib=ordine.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib) || a.localeCompare(b); });
+
+  var html = nomi.map(function(nome){
+    var g=perOp[nome], sc=schedaDi(nome);
+    var irec = g.v.filter(function(r){ return r.linea==="IREC"; });
+    var off  = g.v.filter(function(r){ return r.linea==="RF"; });
+    var blocchi=[];
+    if(irec.length){
+      if(sc.irec==="raffaella") blocchi.push(bloccoRaffaella(sc, irec));
+      else if(sc.irec==="pacchetti") blocchi.push(bloccoPacchetti(sc, irec));
+      else blocchi.push(bloccoIrecVenditore(sc, irec));
+    }
+    if(off.length || g.o.length){
+      if(sc.rf==="rintraccio") blocchi.push(bloccoRintraccio(sc, off, g.o));
+      else blocchi.push(bloccoIndagini(sc, off, g.o));
+    }
+    var avviso = sc.nuovo ? '<div class="avviso">Questo operatore non ha un blocco noto nel foglio: controlla dove va messo.</div>' : "";
+    return '<div class="card"><div class="card-h"><h2>'+esc(nome)+'</h2><span class="hint">'+esc(sc.foglio)+'</span></div><div class="card-b">'+avviso+blocchi.map(tabellaBlocco).join("")+"</div></div>";
+  }).join("");
+
+  var senza = (perOp.__senza__||{o:[]}).o;
+  if(senza.length){
+    html += '<div class="card"><div class="card-h"><h2>Online senza venditore riconosciuto</h2><span class="hint">'+senza.length+' ordini</span></div><div class="card-b">'+
+      '<div class="avviso">Nessun codice operatore e nessun link di affiliazione. Non vanno attribuiti senza conferma &mdash; vale soprattutto per il codice partner <code>cosmos20</code>, che il documento dice di non assegnare da soli.</div>'+
+      tabellaBlocco({ tit:"Da smistare a mano", col:"", intest:["ordine","EURO"], righe:senza.map(function(o){ return [cellaOnline(o), eurTesto(o.netto)+" €"]; }), somma:[null,1] })+"</div></div>";
+  }
+  $("operatori").innerHTML = html || '<div class="card"><div class="card-b vuoto">Nessuna vendita nel mese scelto.</div></div>';
+  agganciaPratiche();
+  agganciaCopia();
+}
+
+/* Una tabella disegnata come il blocco del foglio, con il bottone che la copia in TSV:
+   incollata in Google Sheets si spalma sulle colonne giuste senza passare da un file. */
+var BLOCCHI_TSV = {};
+var nBlocco = 0;
+function tabellaBlocco(b){
+  var id = "blk"+(++nBlocco);
+  var tsv = [];
+  var h = '<div class="op-h"><h3>'+b.tit+(b.col?' <span class="num">colonne '+esc(b.col)+' a novembre</span>':"")+'</h3>'+
+          '<button class="ghost copia" data-blk="'+id+'">Copia per il foglio</button></div>';
+  if(b.nota) h += '<p class="hint" style="margin:0 0 8px">'+esc(b.nota)+"</p>";
+  h += '<div class="card-b scroll" style="padding:0"><table><thead><tr>'+b.intest.map(function(t){ return '<th class="l">'+esc(t)+"</th>"; }).join("")+"</tr></thead><tbody>";
+  var sezioni = b.sezioni || [{ et:null, righe:b.righe, tot:null }];
+  sezioni.forEach(function(sz){
+    if(sz.et){ h += '<tr><td class="l" colspan="'+b.intest.length+'" style="background:var(--surface-2);font-weight:700">'+esc(sz.et)+"</td></tr>"; tsv.push([sz.et]); }
+    sz.righe.forEach(function(r){
+      var celle = r.map(function(c){ return (c && c.prat) ? cellaPratiche(c.prat) : esc(c); });
+      h += "<tr>"+celle.map(function(c){ return '<td class="l">'+c+"</td>"; }).join("")+"</tr>";
+      tsv.push(r.map(function(c){ return (c && c.prat) ? "" : String(c==null?"":c); }));
+    });
+    if(sz.tot!=null){
+      h += '<tr class="tot"><td class="l">TOT '+esc(sz.et)+'</td><td class="l">'+eurSimbolo(sz.tot)+"</td></tr>";
+      tsv.push(["TOT "+sz.et, eurTesto(sz.tot)]);
+    }
+  });
+  if(b.somma){
+    var tot = b.somma.map(function(k,idx){
+      if(k==null) return idx===0?"Totale":"";
+      var s=0, visto=false;
+      (b.righe||[]).forEach(function(r){ var v=numero(String(r[k]||"").replace(/[^\d,.\-]/g,"")); if(v!=null){ s+=v; visto=true; } });
+      return visto?eurTesto(s):"";
+    });
+    if(tot.some(function(x,i){ return i>0 && x; })){
+      h += '<tr class="tot">'+tot.map(function(c){ return '<td class="l">'+esc(c)+"</td>"; }).join("")+"</tr>";
+    }
+  }
+  BLOCCHI_TSV[id] = tsv.map(function(r){ return r.join("\t"); }).join("\n");
+  return h+"</tbody></table></div>";
+}
+function cellaPratiche(r){
+  return '<input class="prat" type="number" min="0" step="1" style="width:58px" data-id="'+esc(r.id)+'" placeholder="n."><span class="mat"></span>';
+}
+function agganciaCopia(){
+  Array.prototype.forEach.call(document.querySelectorAll("button.copia"),function(b){
+    b.addEventListener("click",function(){
+      var t = BLOCCHI_TSV[b.getAttribute("data-blk")]||"";
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(t).then(function(){ var o=b.textContent; b.textContent="Copiato!"; setTimeout(function(){ b.textContent=o; },1500); });
+      } else { scarica("blocco.tsv", t, "text/tab-separated-values"); }
+    });
+  });
+}
+function agganciaPratiche(){
+  Array.prototype.forEach.call(document.querySelectorAll("input.prat"),function(inp){
+    var r=ABBINA.righe.filter(function(x){return x.id===inp.getAttribute("data-id");})[0];
+    if(!r) return;
+    if(r.pratiche!=null) inp.value=r.pratiche;
+    inp.addEventListener("change",function(){ r.pratiche = inp.value===""?null:+inp.value; aggiornaMaturato(inp,r); });
+    aggiornaMaturato(inp,r);
+  });
+}
+function aggiornaMaturato(inp,r){
+  var cel=inp.parentNode.querySelector(".mat"); if(!cel) return;
+  var g=r.gettone;
+  if(!g||g.valore==null||g.pratiche==null){ cel.innerHTML=""; return; }
+  if(r.pratiche==null){ cel.innerHTML=' <span class="pill warn">da verificare</span>'; return; }
+  cel.innerHTML = r.pratiche>=g.pratiche
+    ? ' <span class="pill ok">€ '+eurTesto(g.valore)+"</span>"
+    : ' <span class="pill no">€ 0,00 (servono '+g.pratiche+")</span>";
+}
+
+/* ---------- Natascia ---------- */
+function disegnaNatascia(){
+  var n=DATI.natascia;
+  if(!n){ $("tabNatascia").innerHTML='<tbody><tr><td class="vuoto">Non letti.</td></tr></tbody>'; $("natHint").textContent=""; return; }
+  $("natHint").innerHTML = "<b>"+n.tot+"</b> contando i dubbi &middot; <b>"+n.senzaBilico+"</b> escludendoli";
+  var h='<thead><tr><th class="l">Stato</th><th class="l">Risposta</th><th class="l">Motivo</th><th>N.</th><th class="l">Conta?</th></tr></thead><tbody>';
+  n.dettaglio.sort(function(a,b){ return b.n-a.n; }).forEach(function(r){
+    h+='<tr><td class="l">'+esc(r.stage)+'</td><td class="l">'+esc(r.ans||"—")+'</td><td class="l">'+esc(r.rea||"—")+"</td><td>"+nf(r.n)+'</td><td class="l">'+
+      (r.inBilico ? '<span class="pill warn">dubbio: non interessato ma non ha risposto</span>' : (r.conta ? '<span class="pill ok">s&igrave;</span>' : '<span class="hint">no</span>'))+"</td></tr>";
+  });
+  h+='<tr class="tot"><td class="l">Da scrivere in X4</td><td class="l"></td><td class="l"></td><td>'+nf(n.tot)+'</td><td class="l"><span class="hint">'+
+     (n.bilico? n.bilico+" in bilico: "+n.senzaBilico+" se le escludi" : "nessun caso dubbio")+"</span></td></tr>";
+  $("tabNatascia").innerHTML=h+"</tbody>";
+}
+
+/* ---------- fatture che nessuno ha reclamato ---------- */
+function disegnaOrfane(){
+  if(!FATT){ $("tabOrfane").innerHTML='<tbody><tr><td class="vuoto">Carica il file del fatturato per vedere questa parte.</td></tr></tbody>'; return; }
+  var orfane=FATT.righe.filter(function(f){ return !f.usata; });
+  if(!orfane.length){ $("tabOrfane").innerHTML='<tbody><tr><td class="vuoto">Nessuna: ogni riga del fatturato ha trovato la sua vendita.</td></tr></tbody>'; return; }
+  var h='<thead><tr><th class="l">Numero</th><th class="l">Cliente</th><th class="l">Data</th><th class="l">Nota interna</th><th>Imponibile</th></tr></thead><tbody>';
+  orfane.sort(function(a,b){ return b.imponibile-a.imponibile; }).forEach(function(f){
+    h+='<tr><td class="l">'+esc(f.numero)+'</td><td class="l">'+esc(f.cliente)+'</td><td class="l">'+esc(f.data)+'</td><td class="l">'+esc(f.nota)+"</td><td>"+eur(f.imponibile)+"</td></tr>";
+  });
+  var tot=orfane.reduce(function(s,f){return s+f.imponibile;},0);
+  h+='<tr class="tot"><td class="l">'+orfane.length+(orfane.length===1?' riga':' righe')+'</td><td class="l"></td><td class="l"></td><td class="l"></td><td>'+eur(tot)+"</td></tr>";
+  $("tabOrfane").innerHTML=h+"</tbody>";
+}
+
+/* ---------- i punti aperti, scritti ogni volta ---------- */
+function disegnaDaDecidere(){
+  var t=[];
+  var nonFatt=ABBINA.righe.filter(function(r){ return !r.scarta && r.tipo==="FE" && r.importo>0 && FATT && !r.fattura; });
+  if(nonFatt.length) t.push("Vendite chiuse vinte ma NON trovate nel fatturato ("+nonFatt.length+"): "+nonFatt.map(function(r){return r.cliente+" "+eur(r.importo).replace("&mdash;","")+" €";}).join(" · ")+
+    "\n  → il documento dice di marcarle, non di toglierle. La regola per le vinte non fatturate e' un punto aperto.");
+  var pend=ABBINA.righe.filter(function(r){ return r.tipo==="pendingPag" && !r.fattura; });
+  if(pend.length) t.push("Pending con pagamento previsto e senza fattura nel mese ("+pend.length+"): "+pend.map(function(r){return r.cliente;}).join(" · ")+
+    "\n  → NON RICONOSCIUTI a questo mese, cella EURO vuota.");
+  var test=ABBINA.righe.filter(function(r){ return r.scarta; });
+  if(test.length) t.push("Opportunita' che sembrano di prova, escluse dai totali: "+test.map(function(r){return (r.nomeOpp||r.cliente);}).join(" · "));
+  var senzaOp=ABBINA.online.filter(function(o){ return !o.op; });
+  if(senzaOp.length) t.push("Ordini online senza venditore riconosciuto ("+senzaOp.length+"): "+senzaOp.map(function(o){return o.ordine;}).join(" ")+
+    "\n  → codice promo generico e nessun link di affiliazione. Se c'e' il codice partner cosmos20 non vanno attribuiti senza conferma.");
+  var elite=ABBINA.righe.filter(function(r){ return r.gettone && r.gettone.pratiche===2; });
+  if(elite.length) t.push("Gettoni Elite/Relax/Pro da verificare ("+elite.length+"): servono almeno 2 pratiche affidate. Il foglio del Credit Advisor ha solo il si'/no e un numero dichiarato in welcome call: il conteggio va fatto a mano.");
+  t.push("Punti aperti dal documento, validi ogni mese:\n  · gettone Pro: 30 o 40 € (qui 30, l'ultimo pagato)\n  · il gettone si paga nel mese della vendita o in quello dell'affidamento?\n  · compenso di Natascia: a appuntamento o a bonus sul budget?\n  · ordini col codice partner cosmos20: a chi vanno?\n  · fatture Allcore S.p.A. (offline): a chi vanno?");
+  $("daDecidere").textContent = t.join("\n\n");
+}
+
+/* ---------- esportazioni ---------- */
+function csvCampo(v){ var s=String(v==null?"":v); return /[";\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
+$("csv").addEventListener("click",function(){
+  var r=[["operatore","linea","tipo","cliente","prodotto","importo","stage","data","fattura","abbinata per","gettone potenziale","pratiche","gettone maturato","note"]];
+  ABBINA.righe.forEach(function(x){
+    var g=x.gettone, mat="";
+    if(g&&g.valore!=null&&g.pratiche!=null&&x.pratiche!=null) mat = x.pratiche>=g.pratiche ? g.valore : 0;
+    r.push([x.op, x.linea, x.tipo, x.cliente||x.nomeOpp, x.prodotti.map(function(p){return p.nome;}).join(" + "),
+      x.importo, x.stage, x.data, x.fattura?x.fattura.f.numero:"", x.fattura?x.fattura.come:"",
+      g&&g.valore!=null?g.valore:"", x.pratiche==null?"":x.pratiche, mat,
+      (x.scarta?"TEST ":"")+((x.tipo==="pendingPag"&&!x.fattura)?"NON FATTURATO NON RICONOSCIUTO":"")]);
+  });
+  ABBINA.online.forEach(function(o){
+    r.push([o.op||"", "RF", "RFonline", o.cliente+" ("+o.ordine+")", (o.codici||[]).join(" "), o.netto, o.stato, o.data, o.fattura?o.fattura.f.numero:"", o.fattura?o.fattura.come:"", "", "", "", ""]);
+  });
+  var testo=r.map(function(x){ return x.map(csvCampo).join(";"); }).join("\n");
+  scarica("conteggi-sales-"+DATI.mese+".csv", "﻿"+testo, "text/csv;charset=utf-8");
+});
+$("copiaRiep").addEventListener("click",function(){
+  var t=riepilogoTesto();
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){ $("copiaRiep").textContent="Copiato!"; setTimeout(function(){ $("copiaRiep").textContent="Copia riepilogo per la manager"; },1600); });
+  } else { scarica("riepilogo-"+DATI.mese+".txt", t, "text/plain;charset=utf-8"); }
+});
+function riepilogoTesto(){
+  var p=DATI.mese.split("-"), righe=["CONTEGGI SALES — "+MESI[+p[1]-1]+" "+p[0],
+    "Letto il "+DATI.letto+(FATT?(" · fatturato: "+FATT.nome):" · fatturato NON caricato"),""];
+  var per={};
+  ABBINA.righe.forEach(function(r){ if(!r.scarta) (per[r.op]=per[r.op]||[]).push(r); });
+  ABBINA.online.forEach(function(o){ if(o.op) (per[o.op]=per[o.op]||[]).push({online:true,o:o}); });
+  Object.keys(per).sort().forEach(function(op){
+    righe.push("— "+op.toUpperCase());
+    per[op].forEach(function(x){
+      if(x.online){ righe.push("   RF online  "+x.o.cliente+" ("+x.o.ordine+")  "+x.o.netto.toFixed(2)+" €"+(x.o.fattura?("  fatt. "+x.o.fattura.f.numero):"  [fattura non trovata]")); return; }
+      var et = x.linea==="RF" ? "RF offline" : (x.tipo==="FE"?"FE        ":(x.tipo==="noFE"?"no FE     ":"pending   "));
+      var imp = x.tipo==="noFE" ? ("gettone pot. "+(x.gettone.valore!=null?x.gettone.valore+" €":"?")) : (x.importo.toFixed(2)+" €");
+      var fat = x.fattura ? ("  fatt. "+x.fattura.f.numero+(x.fattura.come!=="nome+importo"?" ("+x.fattura.come+")":"")) : (FATT?"  [NON FATTURATO]":"");
+      righe.push("   "+et+"  "+(x.cliente||x.nomeOpp)+"  "+imp+fat);
+    });
+    righe.push("");
+  });
+  if(DATI.natascia) righe.push("NATASCIA: "+DATI.natascia.tot+" appuntamenti erogati ("+DATI.natascia.senzaBilico+" escludendo i "+DATI.natascia.bilico+" dubbi)","");
+  if(FATT){
+    var orf=FATT.righe.filter(function(f){ return !f.usata; });
+    righe.push("FATTURE NON ATTRIBUITE ("+orf.length+"):");
+    orf.forEach(function(f){ righe.push("   "+f.numero+"  "+f.cliente+"  "+f.imponibile.toFixed(2)+" €"+(f.nota?("  ["+f.nota+"]"):"")); });
+    righe.push("");
+  }
+  righe.push("DA DECIDERE:", $("daDecidere").textContent);
+  if((DATI.avvisi||[]).length) righe.push("", "AVVISI:", DATI.avvisi.map(function(a){return "   "+a;}).join("\n"));
+  return righe.join("\n");
+}
+function scarica(nome, testo, mime){
+  var b=new Blob([testo],{type:mime}), u=URL.createObjectURL(b), a=document.createElement("a");
+  a.href=u; a.download=nome; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); },500);
+}
+</script>
+</body></html>
