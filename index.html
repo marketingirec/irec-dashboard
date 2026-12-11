@@ -1828,7 +1828,10 @@ var CHAN_BUD={
   ]
 };
 var CHAN_SRC={meta:["LeadAds Facebook","Meta ADS"], google:["Google Ads"]};
-var CHAN_PAID_ALL=["LeadAds Facebook","Meta ADS","Google Ads"]; // per NO PAID = tutte le sorgenti tranne queste
+/* Per NO PAID = tutte le sorgenti tranne queste. OutbrainAds sta qui perche' e' pubblicita'
+   comprata: il nome non contiene "meta" ne' "google", quindi senza elencarlo finiva fra gli
+   organici (45 lead fra Febbraio e Marzo 2026). Stessa regola nel booklet, SRC_CANALE.altripaid. */
+var CHAN_PAID_ALL=["LeadAds Facebook","Meta ADS","Google Ads","OutbrainAds"];
 var CHAN_VOCI=["Totali entrati","In target da Policy","In target criteri sec. TMK","Contattabili TMK","MQL","SQL","Trattative","Chiusi Vinti TOT"];
 var chanMonthSel=(CUR_MONTH>=1&&CUR_MONTH<=12)?(CUR_MONTH-1):0; // mese singolo per le 3 viste canale (indice 0-11)
 function chanReal(chan,m){var rows=srcCache[m]; if(rows==null)return null; var out=[0,0,0,0,0,0,0,0,0]; // 0..7 funnel, 8 = Venduto (euro)

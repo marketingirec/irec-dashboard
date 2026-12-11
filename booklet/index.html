@@ -706,9 +706,20 @@ function innestaMkt(d){
 /* Blocchi per canale del Marketing: il funnel per sorgente arriva da ?view=sources&month=M,
    un mese per chiamata. Le sorgenti si raggruppano nei canali del booklet; "Altri canali Paid"
    resta vuoto perche' nessuna sorgente ci ricade e la spesa su quel canale e' zero. */
-var CANALI=[{base:27,test:function(s){return /leadads|facebook|meta/i.test(s);}},
-            {base:38,test:function(s){return /google/i.test(s);}},
-            {base:60,test:function(s){return !/leadads|facebook|meta|google/i.test(s);}}];
+/* Ogni canale porta la sua chiave: la scheda per sorgente cerca il NO PAID per nome e non per
+   posizione, cosi' aggiungere un canale qui non la fa puntare in silenzio su un altro blocco.
+   "Altri canali Paid" prima non c'era e il suo blocco restava vuoto: OutbrainAds e' pubblicita'
+   comprata, ma non ha ne' "meta" ne' "google" nel nome e finiva nel NO PAID - 45 lead fra
+   Febbraio e Marzo, contati come organici mentre il booklet riportava la spesa su quel canale.
+   Il riconoscimento non e' riscritto qui: e' SRC_CANALE.altripaid, lo stesso che gia' usa il
+   Venduto per canale del Full Funnel, dove Outbrain era gia' fuori dal NO PAID. Prima le due
+   sezioni dicevano due cose diverse. */
+var CANALI=[{k:'meta',     base:27,test:function(s){return /leadads|facebook|meta/i.test(s);}},
+            {k:'google',   base:38,test:function(s){return /google/i.test(s);}},
+            {k:'altripaid',base:49,test:function(s){return SRC_CANALE.altripaid.test(s);}},
+            {k:'nopaid',   base:60,test:function(s){return !/leadads|facebook|meta|google/i.test(s)
+                                                       && !SRC_CANALE.altripaid.test(s);}}];
+function canale(k){return CANALI.filter(function(c){return c.k===k;})[0];}
 // posizione nel blocco -> colonna del funnel per sorgente (0 lead, 1 policy, 2 TMK, 3 lavorabili, 4 MQL)
 var POS_CANALE=[[0,0],[1,1],[3,2],[5,3],[7,4]];
 /* Il funnel per sorgente si tiene anche grezzo, non solo sommato nei tre canali: la scheda
@@ -1192,6 +1203,20 @@ var NOPAID_VOCI=[
   {et:"c) TMK lavorabili",           c:3},
   {et:"d) MQL",                      c:4}
 ];
+/* I gruppi della scheda: una riga di totale con i suoi "di cui" sotto. Elencate separate, le
+   sorgenti di uno stesso canale sembrano tutte piccole e il canale non si vede; sommate, si
+   legge quanto pesa, e i "di cui" restano per chi vuole sapere da quale porta sono entrati.
+   `re` dice quali sorgenti entrano nel gruppo, `togli` cosa levare dall'etichetta del figlio.
+   L'ordine conta: la prima regola che riconosce una sorgente se la prende.
+   Organico si raggruppa per PREFISSO, non per elenco, cosi' un domani "Organico - WhatsApp"
+   entra da solo invece di finire in fondo alla tabella senza che nessuno se ne accorga.
+   Allcore e' l'elenco dei marchi del giro cross-sell, e li' un elenco ci vuole: i nomi non
+   hanno niente in comune da cui dedurli. */
+var NOPAID_GRUPPI=[
+  { et:"Organico",    re:/^organico\b/i,
+                      togli:/^organico\b[\s\-\u2013]*/i },
+  { et:"Allcore TOT", re:/^(allcore|amyralia|finera|questionario\s+st\b|st\s+clie)/i }
+];
 var NOPAID_V=0;
 try{var _nv=parseInt(localStorage.getItem("bk_nopaid_v"),10);
     if(_nv>=0&&_nv<NOPAID_VOCI.length)NOPAID_V=_nv;}catch(e){}
@@ -1202,7 +1227,7 @@ function cartaNoPaid(){
   var mesi=Object.keys(SORGENTI).map(Number).filter(function(m){return m>=1&&m<=12;})
             .sort(function(a,b){return a-b;});
   if(!mesi.length)return "";
-  var dentro=CANALI[2].test;                       // stesso filtro del blocco "No paid"
+  var dentro=canale('nopaid').test;                // stesso filtro del blocco "No paid"
   var voce=NOPAID_VOCI[NOPAID_V];
   /* Di ogni sorgente si tengono tutte e cinque le voci, non solo quella scelta: serve a
      scartare chi e' a zero dappertutto senza che le righe ballino quando si cambia voce.
@@ -1221,9 +1246,36 @@ function cartaNoPaid(){
       mp[s].tot+=(v[voce.c]||0);
     });
   });
-  var righe=Object.keys(mp).map(function(k){return mp[k];})
-    .filter(function(x){return x.vivo;})
-    .sort(function(a,b){return (b.tot-a.tot)||(a.s<b.s?-1:1);});
+  var giu=function(a,b){return (b.tot-a.tot)||(a.s<b.s?-1:1);};
+  var righe=Object.keys(mp).map(function(k){return mp[k];}).filter(function(x){return x.vivo;});
+  /* "Organico - Sito web", "Organico - Chat", "Organico - Email" sono un canale solo diviso per
+     porta d'ingresso. Elencate separate, ognuna sembra piccola e l'organico non si vede: sommate,
+     si legge quanto pesa, e i "di cui" restano sotto per chi vuole sapere da dove sono entrati.
+     Si raggruppa per prefisso e non per elenco, cosi' un domani "Organico - WhatsApp" entra da
+     solo invece di finire in fondo alla tabella senza che nessuno se ne accorga.
+     NON ci entra "Sito", che e' un'altra etichetta di Salesforce: sembra la stessa cosa di
+     "Organico - Sito web", ma deciderlo e' una scelta su Salesforce, non su questa tabella. */
+  var capi={}, fuori=[];
+  righe.forEach(function(x){
+    var g=null;
+    for(var i=0;i<NOPAID_GRUPPI.length;i++)if(NOPAID_GRUPPI[i].re.test(x.s)){g=NOPAID_GRUPPI[i];break;}
+    if(!g){fuori.push(x);return;}
+    if(!capi[g.et]){capi[g.et]={s:g.et,mesi:{},tot:0,figli:[]};fuori.push(capi[g.et]);}
+    var capo=capi[g.et];
+    // l'etichetta del figlio perde il prefisso del gruppo dove ha senso levarlo: sotto
+    // "Organico", "Organico - Chat" diventa "di cui Chat". Sotto "Allcore TOT" i nomi
+    // restano interi, perche' non condividono niente da togliere.
+    x.et=g.togli?(String(x.s).replace(g.togli,"")||x.s):x.s;
+    capo.figli.push(x);
+    mesi.forEach(function(m){
+      var v=x.mesi[m]||[];
+      if(!capo.mesi[m])capo.mesi[m]=[0,0,0,0,0];
+      for(var j=0;j<5;j++)capo.mesi[m][j]+=(v[j]||0);
+    });
+    capo.tot+=x.tot;
+  });
+  Object.keys(capi).forEach(function(k){capi[k].figli.sort(giu);});
+  righe=fuori.sort(giu);
   if(!righe.length)return "";
   var totMese={}, totTot=0;
   mesi.forEach(function(m){totMese[m]=0;});
@@ -1249,18 +1301,26 @@ function cartaNoPaid(){
        +(m===PRIMO?';border-left:2px solid var(--faint)':'')+'">'+MESI[m-1]+'</th>';}).join("")
     +'<th class="gsep" style="text-align:right">Totale</th>'
     +'<th style="text-align:right">% sul NO PAID</th></tr></thead><tbody>';
-  righe.forEach(function(x){
-    h+='<tr><td class="voce">'+escT(x.s)+'</td>'
+  var rigaSorg=function(x,figlia){
+    var et=escT(x.s);
+    // "di cui": la stessa convenzione delle righe del booklet
+    if(figlia)et='<span style="color:var(--muted)">di cui '+escT(x.et||x.s)+'</span>';
+    return '<tr'+(x.figli?' class="main"':'')+'><td class="voce"'
+      +(figlia?' style="padding-left:30px"':(x.figli?' style="font-weight:700"':''))+'>'+et+'</td>'
       +mesi.map(function(m){return cella((x.mesi[m]||[])[voce.c]||0,m);}).join("")
       +cella(x.tot)
       +'<td class="tnum" style="color:var(--faint)">'+(totTot?nPct(x.tot/totTot):'<span class="muted">&mdash;</span>')+'</td></tr>';
+  };
+  righe.forEach(function(x){
+    h+=rigaSorg(x,false);
+    (x.figli||[]).forEach(function(f){h+=rigaSorg(f,true);});
   });
   h+='<tr class="main" style="font-weight:700"><td class="voce">TOTALE NO PAID</td>'
     +mesi.map(function(m){return cella(totMese[m],m);}).join("")
     +cella(totTot)+'<td class="tnum" style="color:var(--faint)">'+(totTot?'100%':'<span class="muted">&mdash;</span>')+'</td></tr>';
   return h+'</tbody></table></div><div class="legenda">'
     +'<span>Le stesse voci del blocco <b>NO PAID</b> qui sopra. Da Settembre (la riga pi&ugrave; marcata) la riga TOTALE e\' esattamente quella del blocco.</span>'
-    +'<span>Una sorgente per riga, con il nome che ha in Salesforce. Non sono raggruppate: due nomi vicini possono essere la stessa cosa.</span>'
+    +'<span>Una sorgente per riga, con il nome che ha in Salesforce. Raggruppate solo <b>Organico</b> (tutto ci&ograve; che comincia per &laquo;Organico&raquo;) e <b>Allcore TOT</b> (Allcore, Amyralia, Finera, Questionario ST, ST clie); le altre restano come sono, e due nomi vicini possono essere la stessa cosa.</span>'
     +'<span><b>Gennaio&ndash;Agosto arrivano da Salesforce dal vivo</b>, mentre il blocco qui sopra riporta i valori ufficiali del booklet. Sono due fonti diverse e possono non coincidere: qui si legge la composizione, non il totale ufficiale.</span>'
     +'<span>Le sorgenti a zero su tutte le voci e tutti i mesi non compaiono.</span>'
     +'<span>Una sorgente pu&ograve; avere 0 lead e qualche MQL: i lead si contano sul mese in cui nascono, gli MQL sul mese in cui l\'opportunit&agrave; si chiude.</span></div></div>';
