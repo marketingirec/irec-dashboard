@@ -1212,6 +1212,15 @@ var NOPAID_VOCI=[
    entra da solo invece di finire in fondo alla tabella senza che nessuno se ne accorga.
    Allcore e' l'elenco dei marchi del giro cross-sell, e li' un elenco ci vuole: i nomi non
    hanno niente in comune da cui dedurli. */
+/* Etichette diverse in Salesforce per la stessa porta d'ingresso: si fondono PRIMA di contare,
+   cosi' la riga e' una sola dappertutto, totale compreso. Fondere qui e' una toppa: il posto
+   giusto dove sistemarlo e' Salesforce, dove le due etichette convivono ancora.
+   "Sito" e "Organico - Sito web" sono il sito: deciso con Ileana l'11/12/2026. */
+var NOPAID_ALIAS=[{re:/^sito$/i, come:"Organico - Sito web"}];
+function nopaidAlias(s){
+  for(var i=0;i<NOPAID_ALIAS.length;i++)if(NOPAID_ALIAS[i].re.test(s))return NOPAID_ALIAS[i].come;
+  return s;
+}
 var NOPAID_GRUPPI=[
   { et:"Organico",    re:/^organico\b/i,
                       togli:/^organico\b[\s\-\u2013]*/i },
@@ -1238,7 +1247,10 @@ function cartaNoPaid(){
   mesi.forEach(function(m){
     (SORGENTI[m]||[]).forEach(function(r){
       var s=r.src||"(sorgente non indicata)";
+      // il canale si decide sul nome VERO: un alias non deve poter far passare una
+      // sorgente dalla parte del paid a quella del no paid
       if(!dentro(s))return;
+      s=nopaidAlias(s);
       if(!mp[s])mp[s]={s:s,mesi:{},tot:0,vivo:false};
       var v=r.v||[];
       mp[s].mesi[m]=v;
@@ -1321,6 +1333,7 @@ function cartaNoPaid(){
   return h+'</tbody></table></div><div class="legenda">'
     +'<span>Le stesse voci del blocco <b>NO PAID</b> qui sopra. Da Settembre (la riga pi&ugrave; marcata) la riga TOTALE e\' esattamente quella del blocco.</span>'
     +'<span>Una sorgente per riga, con il nome che ha in Salesforce. Raggruppate solo <b>Organico</b> (tutto ci&ograve; che comincia per &laquo;Organico&raquo;) e <b>Allcore TOT</b> (Allcore, Amyralia, Finera, Questionario ST, ST clie); le altre restano come sono, e due nomi vicini possono essere la stessa cosa.</span>'
+    +'<span><b>Sito web</b> somma le due etichette che Salesforce usa per il sito, &laquo;Organico - Sito web&raquo; e &laquo;Sito&raquo;.</span>'
     +'<span><b>Gennaio&ndash;Agosto arrivano da Salesforce dal vivo</b>, mentre il blocco qui sopra riporta i valori ufficiali del booklet. Sono due fonti diverse e possono non coincidere: qui si legge la composizione, non il totale ufficiale.</span>'
     +'<span>Le sorgenti a zero su tutte le voci e tutti i mesi non compaiono.</span>'
     +'<span>Una sorgente pu&ograve; avere 0 lead e qualche MQL: i lead si contano sul mese in cui nascono, gli MQL sul mese in cui l\'opportunit&agrave; si chiude.</span></div></div>';
