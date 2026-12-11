@@ -711,6 +711,10 @@ var CANALI=[{base:27,test:function(s){return /leadads|facebook|meta/i.test(s);}}
             {base:60,test:function(s){return !/leadads|facebook|meta|google/i.test(s);}}];
 // posizione nel blocco -> colonna del funnel per sorgente (0 lead, 1 policy, 2 TMK, 3 lavorabili, 4 MQL)
 var POS_CANALE=[[0,0],[1,1],[3,2],[5,3],[7,4]];
+/* Il funnel per sorgente si tiene anche grezzo, non solo sommato nei tre canali: la scheda
+   "NO PAID - dettaglio per sorgente" lo rilegge riga per riga. Senza questo si dovrebbero
+   richiedere gli stessi mesi una seconda volta all'API per mostrare gli stessi numeri. */
+var SORGENTI={};
 function innestaSorgenti(perMese){
   var sez=sezione("mkt-irec"); if(!sez)return 0;
   var n=0;
@@ -880,6 +884,7 @@ function caricaPerMese(d){
   };
   mesi.forEach(function(m){att.push(prendi("sources",src,m));att.push(prendi("operators",ops,m));});
   return Promise.all(att).then(function(){
+    SORGENTI=src;
     innestaSorgenti(src); innestaVenduto(src); innestaOperatori(ops); render();
   });
 }
@@ -930,9 +935,16 @@ function innestaBudget(){
 /* Collassi. Si possono chiudere un intero periodo (le tre colonne Budget/Actual/Delta di un mese
    o di un trimestre) e un intero gruppo di KPI. Lo stato sta nel browser di chi guarda: quello
    che si apre resta aperto anche cambiando sezione, vista o ricaricando la pagina. */
+/* Aperture e chiusure scelte a mano. La chiave porta un numero di versione perche' una scelta
+   salvata batte sempre il default: senza cambiarla, chi aveva gia' aperto o chiuso qualcosa non
+   vedrebbe mai un default nuovo, e la modifica sembrerebbe non essere stata fatta. Si alza solo
+   quando il default cambia davvero; in cambio si perdono le aperture scelte a mano, che si
+   rifanno con un clic. */
+var CHIUSI_KEY="bk_chiusi2";                         // v2: aperti il mese in corso e i due prima
 var CHIUSI={per:{},cat:{}};
-try{var _c=JSON.parse(localStorage.getItem("bk_chiusi")||"null"); if(_c&&_c.per&&_c.cat)CHIUSI=_c;}catch(e){}
-function salvaChiusi(){try{localStorage.setItem("bk_chiusi",JSON.stringify(CHIUSI));}catch(e){}}
+try{var _c=JSON.parse(localStorage.getItem(CHIUSI_KEY)||"null"); if(_c&&_c.per&&_c.cat)CHIUSI=_c;}catch(e){}
+try{localStorage.removeItem("bk_chiusi");}catch(e){}
+function salvaChiusi(){try{localStorage.setItem(CHIUSI_KEY,JSON.stringify(CHIUSI));}catch(e){}}
 function chiavePer(n){return vista+"|"+n;}          // mesi e trimestri si chiudono separatamente
 /* Anno mostrato dalle viste Mesi e Trimestri. Il 2026 sta in .bud/.act, il 2025 in
    .bud25/.act25: basta cambiare il nome del campo e tutto il resto - rapporti, aggregati,
@@ -968,14 +980,17 @@ function valPeriodo(sez,r,ri,p,tipo){
                         : agg(sez.id,sez.righe,ri,campo,p.gruppo.a,p.gruppo.b);
 }
 var SEZ_RENDER=null;   // sezione che si sta disegnando: serve ai default di apertura
-/* Di default restano aperti il mese in corso e quello prima, e lo stesso vale per i trimestri;
-   tutto il resto nasce chiuso. Dodici mesi aperti insieme non si leggono, e quasi sempre si
-   guarda il mese appena chiuso accanto a quello in corso. La scelta di chi guarda ha comunque
-   la precedenza. Le sezioni compatte non si chiudono: ci stanno gia' in larghezza. */
+/* Di default restano aperti il mese in corso e i DUE precedenti, e per i trimestri quello in
+   corso e il precedente; tutto il resto nasce chiuso. Dodici mesi aperti insieme non si
+   leggono, e quasi sempre si guardano i due mesi appena chiusi accanto a quello in corso: due
+   e non uno perche' con un solo mese alle spalle una variazione non si distingue da un caso.
+   La scelta di chi guarda ha comunque la precedenza. Le sezioni compatte non si chiudono: ci
+   stanno gia' in larghezza. */
+var MESI_APERTI=3;                                   // mese in corso + i due precedenti
 function perDefaultChiuso(c){
   if(SEZ_RENDER&&SEZ_RENDER.compatto)return false;
   var m=Math.min(12,Math.max(1,ULTIMO_LIVE));
-  if(vista==="mesi")return !(c.i+1===m||c.i+1===m-1);
+  if(vista==="mesi"){var d=m-(c.i+1); return !(d>=0&&d<MESI_APERTI);}
   var q=Math.ceil(m/3);
   return !(c.n==="Q"+q||c.n==="Q"+(q-1));
 }
@@ -1146,6 +1161,91 @@ function mediaFraAnni(sez,r,i){
   var s=0,n=0;
   anni.forEach(function(a){var v=valore(sez.id,r,a.act,i,sez.righe); if(v!=null){s+=v;n++;}});
   return n?{v:s/n,n:n}:null;
+}
+/* NO PAID, sorgente per sorgente. Il blocco "No paid" della tabella qui sopra e' una somma:
+   dice quanto rende tutto cio' che non e' Meta ne' Google, non dice CHI. Questa scheda lo apre,
+   una riga per LeadSource di Salesforce, senza raggruppare: i nomi sono quelli che gli operatori
+   scrivono davvero, e lasciarli com'e' e' l'unico modo per accorgersi che due nomi diversi
+   stanno indicando la stessa cosa.
+   La riga TOTALE deve coincidere con la riga del blocco, se no una delle due tabelle mente:
+   per questo il filtro NON e' riscritto qui, e' la stessa funzione del blocco (CANALI[2].test).
+   Cambiandolo, cambiano insieme.
+   Si vedono solo i mesi live: il funnel per sorgente arriva da /api/dashboard?view=sources, che
+   il booklet chiede da Settembre in poi. Per Gennaio-Agosto il dettaglio non esiste, e una
+   colonna vuota si leggerebbe "zero" invece di "non lo sappiamo". */
+var NOPAID_VOCI=[
+  {et:"Numero totale LEAD prodotti", c:0},
+  {et:"a) In Target POLICY",         c:1},
+  {et:"b) In Target TMK",            c:2},
+  {et:"c) TMK lavorabili",           c:3},
+  {et:"d) MQL",                      c:4}
+];
+var NOPAID_V=0;
+try{var _nv=parseInt(localStorage.getItem("bk_nopaid_v"),10);
+    if(_nv>=0&&_nv<NOPAID_VOCI.length)NOPAID_V=_nv;}catch(e){}
+// i nomi delle sorgenti li scrivono le persone in Salesforce, non questo file: vanno trattati
+// come testo, non come html
+function escT(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function cartaNoPaid(){
+  var mesi=Object.keys(SORGENTI).map(Number).filter(function(m){return m>=1&&m<=12;})
+            .sort(function(a,b){return a-b;});
+  if(!mesi.length)return "";
+  var dentro=CANALI[2].test;                       // stesso filtro del blocco "No paid"
+  var voce=NOPAID_VOCI[NOPAID_V];
+  /* Di ogni sorgente si tengono tutte e cinque le voci, non solo quella scelta: serve a
+     scartare chi e' a zero dappertutto senza che le righe ballino quando si cambia voce.
+     Una sorgente assente in un mese CHE E' STATO LETTO ha fatto zero, e zero si scrive. Un mese
+     la cui chiamata e' fallita non entra in SORGENTI, quindi non ha colonna: meglio una colonna
+     in meno di una colonna di zeri inventati. */
+  var mp={};
+  mesi.forEach(function(m){
+    (SORGENTI[m]||[]).forEach(function(r){
+      var s=r.src||"(sorgente non indicata)";
+      if(!dentro(s))return;
+      if(!mp[s])mp[s]={s:s,mesi:{},tot:0,vivo:false};
+      var v=r.v||[];
+      mp[s].mesi[m]=v;
+      for(var j=0;j<5;j++)if(v[j])mp[s].vivo=true;
+      mp[s].tot+=(v[voce.c]||0);
+    });
+  });
+  var righe=Object.keys(mp).map(function(k){return mp[k];})
+    .filter(function(x){return x.vivo;})
+    .sort(function(a,b){return (b.tot-a.tot)||(a.s<b.s?-1:1);});
+  if(!righe.length)return "";
+  var totMese={}, totTot=0;
+  mesi.forEach(function(m){totMese[m]=0;});
+  righe.forEach(function(x){
+    mesi.forEach(function(m){totMese[m]+=((x.mesi[m]||[])[voce.c]||0);});
+    totTot+=x.tot;
+  });
+  var cella=function(v){return '<td class="tnum gsep">'+nInt(v)+'</td>';};
+  var h='<div class="card"><div class="card-h"><h2>NO PAID &middot; dettaglio per sorgente</h2>'
+    +'<span class="hint">LeadSource di Salesforce <span class="tag t-live">LIVE</span> &middot; '
+    +MESI[mesi[0]-1]+'&ndash;'+MESI[mesi[mesi.length-1]-1]+'</span></div>'
+    +'<div style="padding:12px 16px 2px"><div class="seg">'
+    +NOPAID_VOCI.map(function(v,i){
+       return '<button data-npv="'+i+'" aria-pressed="'+(i===NOPAID_V?"true":"false")+'">'+v.et+'</button>';
+     }).join("")+'</div></div>'
+    +'<div class="scroll"><table><thead><tr><th class="voce">Sorgente</th>'
+    +mesi.map(function(m){return '<th class="gsep" style="text-align:right">'+MESI[m-1]+'</th>';}).join("")
+    +'<th class="gsep" style="text-align:right">Totale</th>'
+    +'<th style="text-align:right">% sul NO PAID</th></tr></thead><tbody>';
+  righe.forEach(function(x){
+    h+='<tr><td class="voce">'+escT(x.s)+'</td>'
+      +mesi.map(function(m){return cella((x.mesi[m]||[])[voce.c]||0);}).join("")
+      +cella(x.tot)
+      +'<td class="tnum" style="color:var(--faint)">'+(totTot?nPct(x.tot/totTot):'<span class="muted">&mdash;</span>')+'</td></tr>';
+  });
+  h+='<tr class="main" style="font-weight:700"><td class="voce">TOTALE NO PAID</td>'
+    +mesi.map(function(m){return cella(totMese[m]);}).join("")
+    +cella(totTot)+'<td class="tnum" style="color:var(--faint)">'+(totTot?'100%':'<span class="muted">&mdash;</span>')+'</td></tr>';
+  return h+'</tbody></table></div><div class="legenda">'
+    +'<span>Le stesse voci del blocco <b>NO PAID</b> qui sopra: la riga TOTALE di ogni mese e\' quella del blocco.</span>'
+    +'<span>Una sorgente per riga, con il nome che ha in Salesforce. Non sono raggruppate: due nomi vicini possono essere la stessa cosa.</span>'
+    +'<span>Solo i mesi del periodo live: per Gennaio&ndash;Agosto il booklet non ha il dettaglio per sorgente.</span>'
+    +'<span>Le sorgenti a zero su tutte le voci e tutti i mesi non compaiono.</span>'
+    +'<span>Una sorgente pu&ograve; avere 0 lead e qualche MQL: i lead si contano sul mese in cui nascono, gli MQL sul mese in cui l\'opportunit&agrave; si chiude.</span></div></div>';
 }
 function cartaStagionalita(sez){
   var h='<div class="card"><div class="card-h"><h2>'+sez.titolo+'</h2>'
@@ -1444,6 +1544,8 @@ function disegna(){
       +'</div></div>';
     html+=h;
     // Customer Care: sotto i rinnovi, le due tabelle delle disdette, con il layout del foglio
+    // Marketing IREC: sotto la tabella, chi c'e' dentro il blocco NO PAID
+    if(sez.id==="mkt-irec"&&vista==="mesi")html+=cartaNoPaid();
     if(sez.id==="cust-care"&&vista==="mesi")html+=cartaDisdetteMesi()+cartaDisdetteMotivi();
     html+=cartaConsiderazioni(sez);
   });
@@ -1606,6 +1708,10 @@ document.getElementById("contenuto").addEventListener("click",function(e){
   var rs=e.target.closest("button[data-rfsec]");
   if(rs){RF_TUTTE=!RF_TUTTE;
     try{localStorage.setItem("bk_rf_tutte",RF_TUTTE?"1":"0");}catch(e2){}
+    render(); return;}
+  var nv=e.target.closest("button[data-npv]");
+  if(nv){NOPAID_V=+nv.getAttribute("data-npv");
+    try{localStorage.setItem("bk_nopaid_v",String(NOPAID_V));}catch(e3){}
     render(); return;}
   var th=e.target.closest("th.perh");
   if(th){var k=th.getAttribute("data-per");
