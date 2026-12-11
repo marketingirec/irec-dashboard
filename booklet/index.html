@@ -864,6 +864,12 @@ function innestaYoY(d,Srf){
    Se una fallisce, le altre sezioni restano riempite lo stesso. */
 function mesiLive(d){var a=[],ultimo=Math.min(12,d.curMonth||12);
   for(var m=Math.max(PRIMO_LIVE,8)+1;m<=ultimo;m++)a.push(m);return a;}
+/* I mesi che nel booklet sono gia' ufficiali (Gennaio-Agosto). Non alimentano nessuna riga -
+   scriviLive si rifiuta di scrivere sotto PRIMO_LIVE e innestaSorgenti li salta - ma servono
+   alla scheda "NO PAID per sorgente", che senza racconterebbe un terzo d'anno. Si chiedono in
+   una SECONDA ondata, a pagina gia' a schermo: sono otto chiamate in piu' e nessuno le aspetta. */
+function mesiPrima(d){var a=[],ultimo=Math.min(Math.max(PRIMO_LIVE,8),d.curMonth||12);
+  for(var m=1;m<=ultimo;m++)a.push(m);return a;}
 function caricaDisdette(){
   return fetch("/api/disdette",{headers:{Accept:"application/json"}}).then(function(r){
     if(!r.ok)throw new Error("HTTP "+r.status); return r.json();
@@ -873,8 +879,8 @@ function caricaDisdette(){
   }).catch(function(){ /* restano i valori importati, con la loro data gia' scritta in scheda */ });
 }
 function caricaPerMese(d){
-  var mesi=mesiLive(d);
-  if(!mesi.length)return Promise.resolve();
+  var mesi=mesiLive(d), prima=mesiPrima(d);
+  if(!mesi.length&&!prima.length)return Promise.resolve();
   var src={}, ops={}, att=[];
   var prendi=function(vista,dove,m){
     return fetch("/api/dashboard?view="+vista+"&month="+m,{headers:{Accept:"application/json"}})
@@ -886,6 +892,12 @@ function caricaPerMese(d){
   return Promise.all(att).then(function(){
     SORGENTI=src;
     innestaSorgenti(src); innestaVenduto(src); innestaOperatori(ops); render();
+    /* Seconda ondata: Gennaio-Agosto, solo le sorgenti. Qui NON si richiamano innestaSorgenti e
+       innestaVenduto: quei mesi nel booklet sono gia' ufficiali e nessun consuntivo live deve
+       toccarli. Cambia solo la scheda per sorgente, che e' l'unica a leggere SORGENTI grezzo. */
+    if(!prima.length)return;
+    return Promise.all(prima.map(function(m){return prendi("sources",src,m);}))
+      .then(function(){ SORGENTI=src; render(); });
   });
 }
 /* Disdette: il foglio Google pubblicato in CSV, letto tramite /api/disdette. Arriva nella
@@ -1219,7 +1231,12 @@ function cartaNoPaid(){
     mesi.forEach(function(m){totMese[m]+=((x.mesi[m]||[])[voce.c]||0);});
     totTot+=x.tot;
   });
-  var cella=function(v){return '<td class="tnum gsep">'+nInt(v)+'</td>';};
+  /* Il confine fra i mesi gia' ufficiali nel booklet e quelli live si vede: da Settembre in poi
+     il blocco NO PAID qui sopra e questa scheda leggono la stessa fonte, prima no. Una riga
+     piu' marcata costa niente e risparmia la domanda "perche' non torna". */
+  var PRIMO=Math.max(PRIMO_LIVE,8)+1;
+  var bordo=function(m){return m===PRIMO?' style="border-left:2px solid var(--faint)"':'';};
+  var cella=function(v,m){return '<td class="tnum gsep"'+bordo(m)+'>'+nInt(v)+'</td>';};
   var h='<div class="card"><div class="card-h"><h2>NO PAID &middot; dettaglio per sorgente</h2>'
     +'<span class="hint">LeadSource di Salesforce <span class="tag t-live">LIVE</span> &middot; '
     +MESI[mesi[0]-1]+'&ndash;'+MESI[mesi[mesi.length-1]-1]+'</span></div>'
@@ -1228,22 +1245,23 @@ function cartaNoPaid(){
        return '<button data-npv="'+i+'" aria-pressed="'+(i===NOPAID_V?"true":"false")+'">'+v.et+'</button>';
      }).join("")+'</div></div>'
     +'<div class="scroll"><table><thead><tr><th class="voce">Sorgente</th>'
-    +mesi.map(function(m){return '<th class="gsep" style="text-align:right">'+MESI[m-1]+'</th>';}).join("")
+    +mesi.map(function(m){return '<th class="gsep" style="text-align:right'
+       +(m===PRIMO?';border-left:2px solid var(--faint)':'')+'">'+MESI[m-1]+'</th>';}).join("")
     +'<th class="gsep" style="text-align:right">Totale</th>'
     +'<th style="text-align:right">% sul NO PAID</th></tr></thead><tbody>';
   righe.forEach(function(x){
     h+='<tr><td class="voce">'+escT(x.s)+'</td>'
-      +mesi.map(function(m){return cella((x.mesi[m]||[])[voce.c]||0);}).join("")
+      +mesi.map(function(m){return cella((x.mesi[m]||[])[voce.c]||0,m);}).join("")
       +cella(x.tot)
       +'<td class="tnum" style="color:var(--faint)">'+(totTot?nPct(x.tot/totTot):'<span class="muted">&mdash;</span>')+'</td></tr>';
   });
   h+='<tr class="main" style="font-weight:700"><td class="voce">TOTALE NO PAID</td>'
-    +mesi.map(function(m){return cella(totMese[m]);}).join("")
+    +mesi.map(function(m){return cella(totMese[m],m);}).join("")
     +cella(totTot)+'<td class="tnum" style="color:var(--faint)">'+(totTot?'100%':'<span class="muted">&mdash;</span>')+'</td></tr>';
   return h+'</tbody></table></div><div class="legenda">'
-    +'<span>Le stesse voci del blocco <b>NO PAID</b> qui sopra: la riga TOTALE di ogni mese e\' quella del blocco.</span>'
+    +'<span>Le stesse voci del blocco <b>NO PAID</b> qui sopra. Da Settembre (la riga pi&ugrave; marcata) la riga TOTALE e\' esattamente quella del blocco.</span>'
     +'<span>Una sorgente per riga, con il nome che ha in Salesforce. Non sono raggruppate: due nomi vicini possono essere la stessa cosa.</span>'
-    +'<span>Solo i mesi del periodo live: per Gennaio&ndash;Agosto il booklet non ha il dettaglio per sorgente.</span>'
+    +'<span><b>Gennaio&ndash;Agosto arrivano da Salesforce dal vivo</b>, mentre il blocco qui sopra riporta i valori ufficiali del booklet. Sono due fonti diverse e possono non coincidere: qui si legge la composizione, non il totale ufficiale.</span>'
     +'<span>Le sorgenti a zero su tutte le voci e tutti i mesi non compaiono.</span>'
     +'<span>Una sorgente pu&ograve; avere 0 lead e qualche MQL: i lead si contano sul mese in cui nascono, gli MQL sul mese in cui l\'opportunit&agrave; si chiude.</span></div></div>';
 }
