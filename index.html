@@ -114,6 +114,10 @@
   .card-h{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)}
   .card-h h2{margin:0;font-size:15px;font-weight:640;letter-spacing:-.01em}
   .card-h .hint{font-size:12px;color:var(--muted)}
+  /* Link verso la fonte esterna di una scheda. Si vede ma non ruba la scena al titolo:
+     e' una via d'uscita per chi vuole il dettaglio, non l'azione principale. */
+  .cta{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:7px;border:1px solid var(--accent);color:var(--accent);background:var(--accent-soft);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+  .cta:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
   .card-b{padding:4px 0}
 
   /* Tables */
@@ -3856,9 +3860,26 @@ function sitoRigaConv(et,num,den){
   return h+'<td class="tnum"><b>'+(vis&&td?(tn/td*100).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+"%":'<span class="muted">&mdash;</span>')+'</b></td></tr>';
 }
 function sitoAvviso(msg){return '<div class="card-b" style="padding:14px 16px;color:var(--muted);font-size:12.5px;line-height:1.6">'+msg+'</div>';}
-function sitoCarta(tit,hint,corpo){
+/* Il rapporto GA4 che la scheda del traffico riassume: acquisizione traffico, anno in corso,
+   canale piu' sorgente/mezzo. E' la stessa vista da cui nascono questi numeri, quindi chi vuole
+   scendere nel dettaglio non deve ricostruirsela a mano. Conta soprattutto finche' GA4 non e'
+   configurato: in quel caso questo link e' l'unico modo di vedere il traffico, e una scheda che
+   dice soltanto "non disponibile" non serve a nessuno.
+   Dal link e' tolto il parametro ruid dell'originale: e' un identificativo opaco, il rapporto si
+   apre identico senza, e questo repository e' pubblico. */
+var GA4_RAPPORTO="https://analytics.google.com/analytics/web/#/a216069018p262329689/reports/explorer"
+  +"?params=_u..nav%3Dmaui%26_u.dateOption%3DyearToDate%26_u.comparisonOption%3Ddisabled"
+  +"%26_r.explorerCard..seldim%3D%5B%22sessionPrimaryChannelGroup%22,%22sessionSourceMedium%22%5D"
+  +"%26_r.explorerCard..startRow%3D0%26_r.explorerCard..rowsPerPage%3D100"
+  +"&collectionId=10846981120&r=lifecycle-traffic-acquisition-v2";
+function sitoCta(testo){
+  return '<a class="cta" href="'+GA4_RAPPORTO.replace(/&/g,"&amp;")+'" target="_blank" '
+    +'rel="noopener noreferrer">'+(testo||"Apri il rapporto in GA4")+' &nearr;</a>';
+}
+function sitoCarta(tit,hint,corpo,cta){
   return '<div class="card" style="margin-bottom:14px"><div class="card-h"><h2>'+tit+'</h2>'
-    +(hint?'<span class="hint">'+hint+'</span>':'')+'</div>'+corpo+'</div>';
+    +((hint||cta)?'<span class="hint" style="display:inline-flex;gap:12px;align-items:center;'
+      +'flex-wrap:wrap">'+(hint||"")+(cta||"")+'</span>':'')+'</div>'+corpo+'</div>';
 }
 function sitoTab(righe){return '<div class="card-b scroll"><table>'+sitoCapo()+'<tbody>'+righe+'</tbody></table></div>';}
 function sitoLista(cols,righe){
@@ -3944,7 +3965,9 @@ function renderSito(){
         +"<br>Serve <code>GA4_SA_JSON</code> su Vercel: la chiave json di un <b>service account</b> "
         +"Google Cloud, incollata intera, con l\u0027email del service account aggiunta come "
         +"<b>Visualizzatore</b> sulla property GA4. Property e lettura sono gia' configurate nel codice. "
-        +"Il procedimento e' in <code>SITO-WEB-SETUP.md</code>."));
+        +"Il procedimento e' in <code>SITO-WEB-SETUP.md</code>."
+        +"<br><br>Intanto gli stessi numeri si leggono direttamente in GA4, nel rapporto qui sopra."),
+      sitoCta("Apri il rapporto in GA4"));
   }else{
     var g=SITO_G,m=g.mesi||{},rt="";
     rt+=sitoRiga("Sessioni",m.sessioni);
@@ -3957,7 +3980,7 @@ function renderSito(){
     if(SITO_T)rt+=sitoRigaConv("Lead Tally &divide; sessioni",(SITO_T.mesi||{}).lead,m.sessioni);
     hTop+=sitoCarta("Traffico del sito &mdash; irec.it",
       "fonte <b>GA4</b> &middot; property "+esc(g.property||"")+" &middot; al "+esc(g.al||""),
-      sitoTab(rt));
+      sitoTab(rt), sitoCta("Apri il rapporto in GA4"));
 
     /* Qui si legge cosa Tally non puo' sapere: dentro "organico e diretto" quanto e' Google
        organico, quanto diretto e quanto arriva dai motori a risposta tipo ChatGPT. */
