@@ -182,7 +182,12 @@ const CE_W = '(' + II_CAMPI.map(c => CE_PAT.map(p => `${c} LIKE '${p}'`).join(' 
    Il conteggio di Salesforce si restituisce lo stesso, ma come vintiSf e non come voce del
    funnel: serve a misurare quanto le due fonti divergono, che e' un'informazione, mentre
    messo in tabella accanto alle altre si leggerebbe come il numero buono. */
-const CE_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:6, v:'Trattative' }];
+/* Solo Lead totali da Salesforce. MQL, SQL e Trattative su questo prodotto li da' il
+   resoconto commerciale, con la regola dell'opportunita' (non creata = MQL, creata = SQL):
+   le voci di Salesforce contavano una popolazione diversa e, messe nella stessa colonna,
+   producevano un funnel che cresceva invece di restringersi. Tolte anche le loro query:
+   tre SOQL per dati che nessuno mostra sono tre SOQL di troppo a ogni caricamento. */
+const CE_VOCI = [{ i:0, v:'Lead totali' }];
 const CE_VINTI_SF = 7;
 /* Niente regola sul prodotto venduto, al contrario di Incassi: li' esisteva un elenco di
    Id accertato, qui no. Quando la colonna "prodotti acquistati con cessioni" del resoconto
