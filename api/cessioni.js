@@ -1,0 +1,166 @@
+// Vercel Serverless Function — /api/cessioni
+// Legge il "RESOCONTO CESSIONI LEAD", pubblicato sul web in CSV, e lo restituisce gia'
+// interpretato. Passa da qui e non dal browser per gli stessi due motivi delle disdette: il
+// CSV pubblicato di Google risponde con un redirect che il browser non puo' seguire fra
+// domini, e cosi' il link resta in una variabile d'ambiente invece che scritto nel repo.
+//
+// Qui il secondo motivo pesa piu' che altrove: il resoconto contiene NOMI DI CLIENTI e note
+// commerciali, e il repo irec-dashboard e' pubblico. Niente di tutto questo deve finire in un
+// file del repo: ne' il link, ne' tantomeno una copia dei dati. Questa funzione e' l'unico
+// punto in cui quei nomi entrano, e la dashboard che la chiama sta dietro alla protezione di
+// Vercel. Se un giorno qualcuno pensasse di "mettere i dati nel repo per comodita'", e' questo
+// il commento che dice di no.
+const CSV_URL = process.env.CESSIONI_CSV_URL || '';
+
+const norm = (s)=> String(s==null?'':s).replace(/\s+/g,' ').trim().toLowerCase();
+const pulito = (s)=> String(s==null?'':s).replace(/\s+/g,' ').trim();
+
+/* Importi: nel file sono scritti all'americana ("30,000.00 €", "600.00 €"), ma il foglio e'
+   italiano e domani qualcuno potrebbe riscriverli all'italiana ("1.800,00"). Invece di
+   scegliere una convenzione e sbagliare meta' delle righe il giorno che cambia, si guarda il
+   separatore: con tutti e due, l'ULTIMO e' il decimale; con uno solo, e' separatore di
+   migliaia quando ha esattamente tre cifre dopo, altrimenti e' decimale.
+   "N.D." e le celle vuote valgono null, non zero: un importo che non si conosce non e' un
+   importo di zero euro, e sommarlo come zero abbasserebbe le medie senza che si veda. */
+function euro(x){
+  const s = String(x==null?'':x).replace(/[€\s ]/g,'').trim();
+  if(!s || /^n\.?d\.?$/i.test(s) || s==='-') return null;
+  const iC = s.lastIndexOf(','), iP = s.lastIndexOf('.');
+  let dec = -1;
+  if(iC>=0 && iP>=0){
+    dec = Math.max(iC, iP);
+  }else if(iC>=0 || iP>=0){
+    const i = Math.max(iC, iP);
+    const volte = (s.match(iC>=0 ? /,/g : /\./g) || []).length;
+    const dopo = s.length - i - 1;
+    dec = (volte===1 && dopo!==3) ? i : -1;
+  }
+  const intero = (dec>=0 ? s.slice(0,dec) : s).replace(/[.,]/g,'');
+  const frac   = dec>=0 ? s.slice(dec+1).replace(/[^\d]/g,'') : '';
+  const v = Number(intero + (frac ? '.'+frac : ''));
+  return Number.isFinite(v) ? v : null;
+}
+/* Date all'italiana, giorno per primo: "30/7/2026", "22/09/2026". Si restituisce ISO perche'
+   il client ordina e raggruppa per mese, e "30/7" non si ordina. Una data assente (c'e' una
+   riga che non ha ancora un'opportunita' creata) resta null e la riga vive lo stesso: e' una
+   trattativa vera, solo senza data. */
+function iso(x){
+  const m = String(x==null?'':x).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if(!m) return null;
+  const g = +m[1], me = +m[2];
+  const a = m[3].length===2 ? 2000 + (+m[3]) : +m[3];
+  const d = new Date(Date.UTC(a, me-1, g));
+  if(isNaN(d) || d.getUTCMonth()!==me-1 || d.getUTCDate()!==g) return null;
+  return d.toISOString().slice(0,10);
+}
+// CSV con virgolette: le note contengono virgole, a capo e virgolette doppiate
+function righeCsv(testo){
+  const out=[]; let riga=[], cella='', q=false;
+  for(let i=0;i<testo.length;i++){
+    const c=testo[i];
+    if(q){ if(c==='"'){ if(testo[i+1]==='"'){cella+='"';i++;} else q=false; } else cella+=c; }
+    else if(c==='"')q=true;
+    else if(c===','){ riga.push(cella); cella=''; }
+    else if(c==='\n'){ riga.push(cella); out.push(riga); riga=[]; cella=''; }
+    else if(c!=='\r')cella+=c;
+  }
+  riga.push(cella); if(riga.length>1||riga[0]!=='')out.push(riga);
+  return out;
+}
+/* Le colonne si cercano per intestazione, non per posizione: il foglio ha gia' due blocchi con
+   la stessa intestazione ripetuta e una colonna che in uno dei due resta vuota, e basta che
+   qualcuno ne infili un'altra perche' una lettura per indice cominci a riportare la colonna
+   sbagliata senza che nessuno se ne accorga. */
+const COL = [
+  { k:'opp',      re:/^opportunit/ },
+  { k:'cliente',  re:/^cliente/ },
+  { k:'data',     re:/^data/ },
+  { k:'stato',    re:/^stato attuale/ },
+  { k:'importo',  re:/importo contratto/ },
+  { k:'prodotti', re:/^prodotti acquistati/ },
+  { k:'esito',    re:/^esito/ },
+  { k:'note',     re:/^note/ }
+];
+function intestazione(riga){
+  const mp = {}; let presi = 0;
+  (riga||[]).forEach((c,i)=>{
+    const n = norm(c); if(!n) return;
+    for(const col of COL){ if(mp[col.k]==null && col.re.test(n)){ mp[col.k]=i; presi++; break; } }
+  });
+  return (presi>=4 && mp.esito!=null) ? mp : null;
+}
+/* L'esito e' il campo che comanda, non "Stato attuale". Lo dice il foglio stesso: c'e' una
+   riga ferma su "Attesa riscontri" il cui esito e' gia' "persa" perche' la nota del 17/12 dice
+   "chiudo", e quattro righe "Rimandata 2027" il cui esito e' persa. Chi aggiorna scrive
+   l'esito; lo stato resta indietro. Dove i due non vanno d'accordo la riga porta
+   discorde:true e la pagina lo segnala, invece di scegliere in silenzio. */
+const ESITI = { vinta:'vinta', vinto:'vinta', 'in pending':'pending', pending:'pending',
+                'in attesa':'pending', attesa:'pending', persa:'persa', perso:'persa' };
+function esitoDi(x){ const n = norm(x); return ESITI[n] || (n ? 'altro' : null); }
+function statoDice(st){
+  const n = norm(st);
+  if(/^vinta|^chiusa vinta/.test(n)) return 'vinta';
+  if(/^chiusa persa/.test(n)) return 'persa';
+  return n ? 'pending' : null;
+}
+
+export default async function handler(req, res){
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Cache-Control','s-maxage=600, stale-while-revalidate=3600');
+  if(req.method==='OPTIONS'){ res.status(204).end(); return; }
+  if(!CSV_URL){
+    res.status(503).json({ error:'CESSIONI_CSV_URL non impostata: convertire "RESOCONTO CESSIONI LEAD" in Foglio Google, pubblicarne la scheda in CSV e mettere il link nelle variabili di ambiente.' });
+    return;
+  }
+  try{
+    const r = await fetch(CSV_URL, { redirect:'follow', headers:{ 'User-Agent':'irec-dashboard' } });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const testo = await r.text();
+    if(/^\s*</.test(testo)) throw new Error('il link non restituisce un CSV: controllare che la pubblicazione sia in formato CSV e non la pagina del foglio');
+    const righe = righeCsv(testo);
+
+    /* Il foglio e' diviso in blocchi ("Da LEAD", "Da IREC") da righe che non sono dati: dicono
+       da dove arriva la trattativa. Si tiene l'ultimo visto e lo si attacca a ogni riga, cosi'
+       la provenienza resta anche quando in pagina le righe vengono ordinate o filtrate. */
+    let cols = null, prov = '';
+    const out = [];
+    for(const riga of righe){
+      const h = intestazione(riga);
+      if(h){ cols = h; continue; }
+      const prima = pulito(riga[0]);
+      const soloPrima = prima && riga.slice(1).every(c=>!pulito(c));
+      if(soloPrima && /^da\s+/i.test(prima)){ prov = prima.replace(/^da\s+/i,'').trim(); continue; }
+      if(!cols) continue;
+      const g = (k)=> cols[k]==null ? '' : pulito(riga[cols[k]]);
+      const cliente = g('cliente'), opp = g('opp');
+      if(!cliente && !opp) continue;                       // riga vuota di separazione
+      const esito = esitoDi(g('esito'));
+      const stato = g('stato');
+      const atteso = statoDice(stato);
+      out.push({
+        prov, opp, cliente,
+        data: iso(g('data')), dataTesto: g('data'),
+        stato, esito,
+        importo: euro(g('importo')),
+        prodotti: g('prodotti'),
+        note: g('note'),
+        discorde: !!(esito && atteso && esito!==atteso)
+      });
+    }
+    if(!out.length) throw new Error('nel CSV non si trova nessuna riga di trattativa: controllare che la pubblicazione sia sulla scheda giusta');
+
+    /* I totali si calcolano qui e non nel client: la pagina ne mostra piu' d'uno (per esito,
+       per mese) e due conti scritti in due posti diversi prima o poi divergono. */
+    const tot = { vinta:{n:0,eur:0}, pending:{n:0,eur:0}, persa:{n:0,eur:0}, altro:{n:0,eur:0} };
+    out.forEach(x=>{ const t = tot[x.esito] || tot.altro; t.n++; if(x.importo!=null) t.eur += x.importo; });
+
+    res.status(200).json({
+      letto: new Date().toISOString().slice(0,10),
+      righe: out, tot,
+      senzaProdotto: out.filter(x=>!x.prodotti).length,
+      discordi: out.filter(x=>x.discorde).length
+    });
+  }catch(e){
+    res.status(502).json({ error:'resoconto cessioni non leggibile: '+(e && e.message || e) });
+  }
+}

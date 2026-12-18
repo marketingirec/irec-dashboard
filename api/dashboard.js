@@ -150,6 +150,48 @@ const iiFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CA
    Una query sola, raggruppata per mese e stato: gli stati sono sei in tutto, non vale la
    pena di una query per ognuno. */
 const II_STATI = ['Nuovo', 'Attivo - Working'];
+
+/* ---------- Cessione: non un prodotto a se', una lente ----------
+   La cessione del credito si vende dentro IREC e dentro RF: la singola trattativa si imputa
+   all'una o all'altra caso per caso, e la decisione la prende la manager, non questo file.
+   Per questo la vista Cessione NON si toglie dal funnel IREC, al contrario di Incassi
+   Intelligenti: togliendola si cambierebbero numeri IREC gia' pubblicati per un prodotto che
+   a IREC appartiene davvero, almeno in parte. E' una lente sopra gli stessi lead, non un
+   terzo binario. Conseguenza da tenere a mente: i lead di Cessione sono contati anche nel
+   funnel IREC, e le due tabelle non vanno sommate.
+
+   Un contatto e' di Cessione quando "cession" compare nella sorgente dichiarata o in uno dei
+   quattro parametri utm del link. Una radice sola invece di un elenco di grafie: cosi' prende
+   "cessione", "cessioni", "Cessione del credito", "rif-cessione", "cessione_credito" senza
+   doverle prevedere una per una (LIKE in SOQL ignora maiuscole e minuscole).
+   Il prezzo di questa larghezza e' che prende anche "concessione" e "concessionaria", che
+   contengono la stessa radice. Non si stringe al buio: la risposta porta con se' l'elenco
+   delle sorgenti e delle campagne intercettate, cosi' un falso positivo si vede in pagina
+   invece di gonfiare un totale in silenzio. Se ne compare uno, si stringe allora, sapendo
+   che cosa si sta escludendo. */
+const CE_PAT = ['%cession%'];
+const CE_W = '(' + II_CAMPI.map(c => CE_PAT.map(p => `${c} LIKE '${p}'`).join(' OR ')).join(' OR ') + ')';
+/* Le stesse cinque voci di Incassi, cioe' le posizioni 0,4,5,6,7 del funnel generale con gli
+   stessi identici criteri (si riusa VW[i].extra): lead, MQL, SQL, Trattative, Chiusi vinti.
+   Sono quelle che ha chiesto Ileana, e sono le stesse con cui si leggono gli altri prodotti:
+   un funnel che conta in modo suo non si puo' confrontare con niente. */
+const CE_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:6, v:'Trattative' },{ i:7, v:'Chiusi vinti' }];
+/* Niente regola sul prodotto venduto, al contrario di Incassi: li' esisteva un elenco di
+   Id accertato, qui no. Quando la colonna "prodotti acquistati con cessioni" del resoconto
+   sara' compilata, quella diventera' la fonte giusta per riconoscerli, e andra' aggiunta
+   qui come OR. Finche' e' vuota, meglio una riga che manca di una inventata. */
+const ceGrp = (i)=>{
+  const lead = VW[i].o==='Lead';
+  const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
+  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
+  const sel = VW[i].won ? 'COUNT(Id) t,SUM(Amount) a' : 'COUNT(Id) t';
+  return `SELECT ${g} m,${sel} FROM ${from} WHERE ${anno}${VW[i].extra} AND ${CE_W} GROUP BY ${g}`;
+};
+/* Le due letture che servono per controllare il filtro: da quali sorgenti dichiarate arrivano
+   e dentro quali campagne la parola e' scritta. La seconda e' quella che conta davvero, perche'
+   "cessione" sta quasi sempre nell'utm e quasi mai nel LeadSource. */
+const ceFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${CE_W} GROUP BY LeadSource,${CM} LIMIT 200`;
+const ceCamp  = ()=> `SELECT utm_campaign__c s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${CE_W} GROUP BY utm_campaign__c LIMIT 200`;
 const iiStati = ()=> `SELECT ${CM} m,Status s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY ${CM},Status`;
 
 /* ---------- Incassi Intelligenti: le famiglie di campagna ----------
@@ -461,6 +503,43 @@ export default async function handler(req, res){
       const recsByVoce = [];
       for(let i=0;i<8;i++){ recsByVoce[i] = await soql(ctx, srcGrp(i,m,by)); }
       res.status(200).json({ month:m, year:YEAR, by, rows:buildSrc(recsByVoce, by) });
+      return;
+    }
+
+    // vista "cessione" (?view=cessione): funnel a 5 voci della cessione del credito, mese per mese
+    if((req.query.view||'')==='cessione'){
+      const voci=[];
+      for(const v of CE_VOCI){
+        const recs = await soql(ctx, ceGrp(v.i));
+        voci.push({ v:v.v, data: buildMonthly(recs,'t',curM) });
+        /* Il venduto sta attaccato alla voce da cui nasce. eur:true o il client scriverebbe
+           3576 come un conteggio di contratti invece che come euro. */
+        if(VW[v.i].won) voci.push({ v:'Venduto \u00b7 valore dei chiusi vinti', data: buildMonthly(recs,'a',curM), eur:true });
+      }
+      /* Sorgenti e campagne intercettate: non sono un di piu', sono il controllo del filtro.
+         Se una di queste righe e' una concessionaria, il filtro sta prendendo troppo e si vede
+         qui, invece che dentro un totale. Se falliscono, la pagina resta: si perde il controllo
+         del filtro, non il funnel. */
+      let fonti=[], campagne=[];
+      try{
+        const fr = await soql(ctx, ceFonti());
+        const mp = {};
+        fr.forEach(r=>{
+          const k = r.s || '(sorgente non indicata)';
+          if(!mp[k]) mp[k] = { s:k, mesi:new Array(12).fill(null), t:0 };
+          const m = +r.m; if(!(m>=1 && m<=12)) return;
+          mp[k].mesi[m-1] = (mp[k].mesi[m-1]||0) + (r.t==null?0:+r.t);
+          mp[k].t += (r.t==null?0:+r.t);
+        });
+        fonti = Object.keys(mp).map(k=>mp[k]).sort((a,b)=>b.t-a.t);
+      }catch(_e){ fonti=[]; }
+      try{
+        campagne = (await soql(ctx, ceCamp()))
+          .map(r=>({ s: r.s || '(senza utm_campaign)', t: r.t==null?0:+r.t }))
+          .filter(r=>r.t>0).sort((a,b)=>b.t-a.t);
+      }catch(_e){ campagne=[]; }
+
+      res.status(200).json({ year:YEAR, curMonth:curM, voci, fonti, campagne });
       return;
     }
 

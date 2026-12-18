@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>IREC &amp; RF - Analytics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E">
 <style>
@@ -91,11 +92,22 @@
     padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
   .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
   .tabgrp{align-self:center;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:0 8px 9px 0;white-space:nowrap}
-  .rftabs,.inctabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
-  .rftabs button,.inctabs button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:560;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .rftabs,.inctabs,.cesstabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
+  .rftabs button,.inctabs button,.cesstabs button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:560;padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
   .rftabs button[aria-selected="true"],.inctabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
-  .rfpanel,.incpanel{display:none}
-  .rfpanel.active,.incpanel.active{display:block}
+  .cesstabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--cess)}
+  .rfpanel,.incpanel,.cesspanel{display:none}
+  .rfpanel.active,.incpanel.active,.cesspanel.active{display:block}
+  /* Il viola di Cessione: un colore solo, dichiarato una volta, cosi' la tab, i bordi e i
+     segnaposti non possono allontanarsi fra loro a forza di ritocchi. */
+  .cess-vinta{color:var(--good);font-weight:680}
+  .cess-pending{color:var(--cess);font-weight:680}
+  .cess-persa{color:var(--muted)}
+  .cess-bu{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--border);border-radius:7px;padding:3px 7px;background:var(--surface);color:var(--ink);cursor:pointer}
+  .cess-bu[data-bu="IREC"]{border-color:rgba(240,140,40,.55);color:#c2700f}
+  .cess-bu[data-bu="RF"]{border-color:rgba(34,170,90,.55);color:#15803d}
+  .cess-nota{max-width:420px;color:var(--muted);font-size:12px;line-height:1.5}
+  .cess-nota[data-aperta="0"]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
   /* overlay barra di caricamento sui tab in aggiornamento */
   .loadov{position:absolute;inset:0;background:rgba(246,248,251,.74);display:flex;align-items:flex-start;justify-content:center;padding-top:64px;z-index:30;border-radius:14px;backdrop-filter:saturate(1) blur(.5px)}
   :root:not([data-theme="light"]) .loadov{background:rgba(14,20,31,.74)}
@@ -220,10 +232,12 @@
   /* menu di primo livello (sezioni IREC / RF) */
   .mainmenu{display:flex;flex-wrap:wrap;gap:12px 30px;align-items:center;padding:10px 16px;margin:0 0 18px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
   .mm-group{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:11px}
+  :root{--cess:#8b5cf6}
   .mm-irec{background:linear-gradient(90deg,rgba(240,140,40,.20),rgba(240,140,40,.05))}
   .mm-rf{background:linear-gradient(90deg,rgba(34,170,90,.20),rgba(34,170,90,.05))}
   /* terzo prodotto: celeste, come arancio sta a IREC e verde sta a RF */
   .mm-incassi{background:linear-gradient(90deg,rgba(56,170,220,.22),rgba(56,170,220,.05))}
+  .mm-cessione{background:linear-gradient(90deg,rgba(139,92,246,.22),rgba(139,92,246,.05))}
   /* collegamento al booklet: sta a destra, bianco, perche' non e' una sezione della dashboard
      ma un'altra pagina */
   .mm-link{display:inline-flex;align-items:center;gap:7px;text-decoration:none;
@@ -297,6 +311,10 @@
       <span class="mm-title">Incassi</span>
       <button class="mm-item" data-view="incassi-dash">Dashboard</button>
       <button class="mm-item" data-view="incassi-tax">Tassonomia Incassi</button>
+    </div>
+    <div class="mm-group mm-cessione">
+      <span class="mm-title">Cessione</span>
+      <button class="mm-item" data-view="cessione-dash">Dashboard</button>
     </div>
   </nav>
 
@@ -1087,6 +1105,63 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
     </div>
   </div>
 </div>
+
+  <div id="view-cessione-dash" class="view" style="display:none">
+    <div id="cessStato" style="font-size:13px;font-weight:560;margin:0 2px 16px;min-height:18px;color:var(--muted)"></div>
+
+    <nav class="cesstabs" id="tabsCess" role="tablist" aria-label="Sezioni di Cessione">
+      <button role="tab" aria-selected="true"  data-cesstab="funnel">Funnel</button>
+      <button role="tab" aria-selected="false" data-cesstab="trattative">Trattative</button>
+      <button role="tab" aria-selected="false" data-cesstab="filtro">Che cosa prende il filtro</button>
+    </nav>
+
+    <div class="cesspanel active" id="cesspanel-funnel">
+      <div class="card">
+        <div class="card-h">
+          <h2>Funnel Cessione &middot; gennaio &rarr; dicembre</h2>
+          <span class="hint">Lead per data questionario &middot; MQL e seguenti per CloseDate</span>
+        </div>
+        <div class="card-b scroll"><table id="cessTable"></table></div>
+        <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
+          Le cinque voci sono <b>le stesse del funnel IREC</b>, con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente. &middot;
+          <b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle non vanno sommate. La cessione non &egrave; una terza business unit: si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra caso per caso, nella tab <b>Trattative</b>. Per questo, al contrario di Incassi Intelligenti, Cessione <b>non viene tolta</b> dal funnel IREC: toglierla cambierebbe numeri IREC gi&agrave; pubblicati per un prodotto che a IREC appartiene davvero, almeno in parte. &egrave; una lente sopra gli stessi lead, non un binario separato. &middot;
+          I <b>Chiusi vinti</b> di questa tabella sono quelli di <b>Salesforce</b>, che non sono gli stessi del resoconto commerciale: il confronto fra i due sta nella tab Trattative, ed &egrave; proprio quello il numero da guardare.
+        </p>
+      </div>
+    </div>
+
+    <div class="cesspanel" id="cesspanel-trattative">
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-h">
+          <h2>Trattative dal resoconto commerciale</h2>
+          <span class="hint" id="cessCap"></span>
+        </div>
+        <div class="card-b" id="cessTot" style="padding:0 16px 4px"></div>
+        <div class="card-b scroll"><table id="cessTable2"></table></div>
+        <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
+          Dal foglio <b>RESOCONTO CESSIONI LEAD</b>, che tiene Massimo Zaccaria: &egrave; l&rsquo;unico posto dove stanno i <b>chiusi vinti veri</b> e gli esiti trattativa per trattativa. I nomi non passano dal repo, che &egrave; pubblico: la pagina li legge dal foglio al momento. &middot;
+          Comanda la colonna <b>ESITO</b>, non &ldquo;Stato attuale&rdquo;: lo dice il foglio stesso, dove ci sono righe ferme su &ldquo;Attesa riscontri&rdquo; o &ldquo;Rimandata 2027&rdquo; il cui esito &egrave; gi&agrave; scritto. Dove i due non vanno d&rsquo;accordo la riga lo segnala, invece che scegliere in silenzio. &middot;
+          <b>Business unit</b> la scegli tu, riga per riga: resta su questo browser, perch&eacute; &egrave; una decisione tua e non un dato del foglio. Quando la colonna <b>prodotti acquistati con cessioni</b> sar&agrave; compilata, quella diventer&agrave; la fonte giusta e questa colonna potr&agrave; proporre da sola. &middot;
+          Un importo <b>N.D.</b> resta vuoto e non entra nei totali: un importo che non si conosce non &egrave; un importo di zero euro.
+        </p>
+      </div>
+    </div>
+
+    <div class="cesspanel" id="cesspanel-filtro">
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-h"><h2>Da quali sorgenti arrivano</h2><span class="hint">LeadSource dichiarata in Salesforce</span></div>
+        <div class="card-b scroll"><table id="cessFonti"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Dentro quali campagne &egrave; scritta la parola</h2><span class="hint">utm_campaign</span></div>
+        <div class="card-b scroll"><table id="cessCamp"></table></div>
+      </div>
+      <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 18px">
+        Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) o in uno dei quattro parametri utm del link (<code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>). Basta che la trovi in <b>uno solo</b> dei cinque campi. Si cerca la <b>radice</b> e non un elenco di grafie, cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una. &middot;
+        Il prezzo di questa larghezza &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>. Per questo ci sono queste due tabelle: se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede qui</b>, invece di gonfiare un totale in silenzio. Si stringe allora, sapendo che cosa si sta escludendo.
+      </p>
+    </div>
+  </div>
 
 <div class="tip" id="tip"></div>
 
@@ -4726,8 +4801,218 @@ function vaiAdAncora(h){
   } finally { ancoraFerma=false; scriviAncora(); }
   return false;
 }
+
+/* ================= Cessione: funnel da Salesforce + trattative dal resoconto =================
+   Due fonti che NON dicono la stessa cosa, ed e' il punto della vista.
+   - Il funnel viene da Salesforce e conta i lead che portano "cession" nella sorgente o negli
+     utm: dice quanta domanda genera il marketing.
+   - Le trattative vengono dal foglio che tiene Massimo, ed e' l'unico posto dove un chiuso
+     vinto e' davvero chiuso: dice quanto se ne porta a casa.
+   Tenerle separate e' voluto. Fonderle in un numero solo nasconderebbe proprio lo scarto fra
+   le due, che e' l'informazione utile. */
+var CESS=null, CESS_ERR="", CESS_INCORSO=false;      // funnel Salesforce
+var CESSR=null, CESSR_ERR="", CESSR_INCORSO=false;   // resoconto commerciale
+var cessTab="funnel";
+/* L'imputazione a IREC o a RF e' una decisione della manager presa caso per caso, non un dato
+   del foglio: sta su questo browser, come il budget di Incassi e i paganti al 31esimo giorno.
+   La chiave e' cliente + data perche' il nome dell'opportunita' nel foglio viene riscritto
+   spesso, mentre quei due restano fermi; se cambiano, l'imputazione di quella riga torna
+   vuota, e vuota si vede. Meglio che attaccata alla riga sbagliata. */
+var CESS_BU={};
+try{CESS_BU=JSON.parse(localStorage.getItem("cessione_bu")||"{}")||{};}catch(e){CESS_BU={};}
+function cessSalvaBu(){try{localStorage.setItem("cessione_bu",JSON.stringify(CESS_BU));}catch(e){}}
+function cessChiave(r){return (String(r.cliente||r.opp||"").trim().toLowerCase())+"|"+(r.data||r.dataTesto||"");}
+
+function cessStato(t,err){var el=document.getElementById("cessStato"); if(!el)return;
+  el.textContent=t||""; el.style.color=err?"var(--bad)":"var(--muted)";}
+function cessStatoScrivi(){
+  var p=[];
+  if(CESS_ERR)p.push("Funnel non disponibile: "+CESS_ERR);
+  if(CESSR_ERR)p.push("Resoconto non disponibile: "+CESSR_ERR);
+  if(!p.length&&CESSR&&CESSR.letto)p.push("Resoconto letto il "+CESSR.letto.split("-").reverse().join("/"));
+  cessStato(p.join("  ·  "), !!(CESS_ERR||CESSR_ERR));
+}
+function caricaCessione(){
+  if(!(CESS||CESS_INCORSO)){
+    CESS_INCORSO=true;
+    fetch("api/dashboard?view=cessione",{headers:{Accept:"application/json"}})
+      .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
+        if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
+      .then(function(j){CESS=j; CESS_ERR=""; CESS_INCORSO=false; renderCessFunnel(); renderCessFiltro(); cessStatoScrivi();})
+      .catch(function(e){CESS=null; CESS_ERR=String((e&&e.message)||e); CESS_INCORSO=false;
+        renderCessFunnel(); renderCessFiltro(); cessStatoScrivi();});
+  }
+  if(!(CESSR||CESSR_INCORSO)){
+    CESSR_INCORSO=true;
+    fetch("api/cessioni",{headers:{Accept:"application/json"}})
+      .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
+        if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
+      .then(function(j){CESSR=j; CESSR_ERR=""; CESSR_INCORSO=false; renderCessTrattative(); cessStatoScrivi();})
+      .catch(function(e){CESSR=null; CESSR_ERR=String((e&&e.message)||e); CESSR_INCORSO=false;
+        renderCessTrattative(); cessStatoScrivi();});
+  }
+}
+function renderCessFunnel(){
+  var el=document.getElementById("cessTable"); if(!el)return;
+  var voci=((CESS&&CESS.voci)||[]);
+  if(!voci.length){
+    el.innerHTML='<tbody><tr><td class="muted" style="padding:16px">'+(CESS_ERR?("Nessun dato: "+esc(CESS_ERR)):"Carico…")+'</td></tr></tbody>';
+    return;
+  }
+  var h='<thead><tr><th class="voce">Voce</th>';
+  for(var m=0;m<12;m++)h+='<th>'+MESI[m]+'</th>';
+  h+='<th>Totale</th></tr></thead><tbody>';
+  voci.forEach(function(v){
+    /* Il totale di una riga in euro e' una somma, quello di una riga di conteggio pure: sono
+       voci di un funnel cumulativo, non percentuali, quindi sommarle sui mesi ha senso. */
+    var tot=null;
+    (v.data||[]).forEach(function(x){ if(x!=null)tot=(tot||0)+x; });
+    h+='<tr'+(v.eur?' class="sep"':'')+'><td class="voce"'+(v.eur?' style="font-weight:700"':'')+'>'+esc(v.v)+'</td>';
+    for(var i=0;i<12;i++){
+      var x=(v.data||[])[i];
+      h+='<td class="tnum">'+(x==null?'<span class="muted">&mdash;</span>':(v.eur?eur(x):nf(x)))+'</td>';
+    }
+    h+='<td class="tnum" style="font-weight:700">'+(tot==null?'<span class="muted">&mdash;</span>':(v.eur?eur(tot):nf(tot)))+'</td></tr>';
+  });
+  el.innerHTML=h+'</tbody>';
+}
+function renderCessTrattative(){
+  var el=document.getElementById("cessTable2"), box=document.getElementById("cessTot"), cap=document.getElementById("cessCap");
+  if(!el)return;
+  if(!CESSR||!CESSR.righe||!CESSR.righe.length){
+    el.innerHTML='<tbody><tr><td class="muted" style="padding:16px">'+(CESSR_ERR?("Nessun dato: "+esc(CESSR_ERR)):"Carico…")+'</td></tr></tbody>';
+    if(box)box.innerHTML=""; if(cap)cap.textContent="";
+    return;
+  }
+  var righe=CESSR.righe, tot=CESSR.tot||{};
+  if(cap)cap.textContent=righe.length+" trattative"+(CESSR.letto?(" · letto il "+CESSR.letto.split("-").reverse().join("/")):"");
+  /* I tre totali in cima, perche' sono la risposta alla domanda che si fa aprendo la tab.
+     Il conteggio e l'importo stanno insieme: 4 trattative e 6.100 euro sono la stessa cosa
+     detta in due modi, e separarli fa cercare l'altro numero da un'altra parte. */
+  if(box){
+    var ET={vinta:["Vinte","var(--good)"],pending:["In pending","var(--cess)"],persa:["Perse","var(--muted)"]};
+    var hb='<div style="display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px">';
+    ["vinta","pending","persa"].forEach(function(k){
+      var t=tot[k]||{n:0,eur:0};
+      hb+='<div style="flex:1 1 160px;border:1px solid var(--border);border-radius:10px;padding:10px 13px;background:var(--surface)">'
+        +'<div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)">'+ET[k][0]+'</div>'
+        +'<div style="font-size:20px;font-weight:760;color:'+ET[k][1]+'">'+nf(t.n)+'</div>'
+        +'<div style="font-size:12px;color:var(--muted)">'+(t.eur?eur(t.eur):'<span class="muted">&mdash;</span>')+'</div></div>';
+    });
+    hb+='</div>';
+    var avvisi=[];
+    if(CESSR.senzaProdotto)avvisi.push('<b>'+nf(CESSR.senzaProdotto)+'</b> righe su '+nf(righe.length)+' non hanno la colonna <b>prodotti acquistati con cessioni</b> compilata: finché resta vuota, l’imputazione a IREC o RF va fatta a mano qui sotto.');
+    if(CESSR.discordi)avvisi.push('<b>'+nf(CESSR.discordi)+'</b> righe hanno un <b>ESITO</b> che non corrisponde allo <b>Stato attuale</b> (per esempio &ldquo;Rimandata 2027&rdquo; con esito persa). Vale l’esito; lo stato è rimasto indietro.');
+    if(avvisi.length)hb+='<div style="border-left:3px solid var(--warn);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px;margin:0 0 12px;font-size:12px;line-height:1.55;color:var(--muted)">'+avvisi.join("<br>")+'</div>';
+    box.innerHTML=hb;
+  }
+  var ORD={vinta:0,pending:1,altro:2,persa:3};
+  var lista=righe.slice().sort(function(a,b){
+    var d=(ORD[a.esito]==null?9:ORD[a.esito])-(ORD[b.esito]==null?9:ORD[b.esito]);
+    if(d)return d;
+    return String(b.data||"").localeCompare(String(a.data||""));
+  });
+  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th>Business unit</th><th>Note</th></tr></thead><tbody>';
+  lista.forEach(function(r){
+    var k=cessChiave(r), bu=CESS_BU[k]||"";
+    var cl=r.esito==="vinta"?"cess-vinta":(r.esito==="pending"?"cess-pending":"cess-persa");
+    var et=r.esito==="pending"?"in pending":(r.esito||"—");
+    h+='<tr><td class="voce" style="max-width:300px;white-space:normal;word-break:break-word">'+esc(r.cliente||r.opp)
+      +(r.opp&&r.cliente&&r.opp!==r.cliente?'<br><span class="muted" style="font-size:11px;font-weight:400">'+esc(r.opp)+'</span>':'')+'</td>'
+      +'<td class="muted" style="font-size:12px">'+esc(r.prov||"—")+'</td>'
+      +'<td class="tnum" style="font-size:12px">'+(r.data?esc(r.data.split("-").reverse().join("/")):'<span class="muted">senza data</span>')+'</td>'
+      +'<td class="'+cl+'">'+esc(et)+(r.discorde?' <span class="muted" style="font-weight:400;font-size:11px" title="Stato attuale nel foglio: '+esc(r.stato)+'">(stato: '+esc(r.stato)+')</span>':'')+'</td>'
+      +'<td class="tnum">'+(r.importo==null?'<span class="muted">N.D.</span>':eur(r.importo))+'</td>'
+      +'<td><select class="cess-bu" data-bu="'+esc(bu)+'" data-k="'+esc(k)+'">'
+        +'<option value=""'+(bu===""?" selected":"")+'>—</option>'
+        +'<option value="IREC"'+(bu==="IREC"?" selected":"")+'>IREC</option>'
+        +'<option value="RF"'+(bu==="RF"?" selected":"")+'>RF</option>'
+        +'<option value="Entrambe"'+(bu==="Entrambe"?" selected":"")+'>Entrambe</option>'
+      +'</select></td>'
+      +'<td><div class="cess-nota" data-aperta="0" title="Clic per aprire o chiudere">'+esc(r.note||"")+'</div></td></tr>';
+  });
+  el.innerHTML=h+'</tbody>';
+  el.querySelectorAll("select.cess-bu").forEach(function(sel){
+    sel.addEventListener("change",function(){
+      var k=sel.getAttribute("data-k");
+      if(sel.value)CESS_BU[k]=sel.value; else delete CESS_BU[k];
+      sel.setAttribute("data-bu",sel.value);
+      cessSalvaBu(); renderCessBu();
+    });
+  });
+  el.querySelectorAll(".cess-nota").forEach(function(d){
+    d.addEventListener("click",function(){ d.setAttribute("data-aperta", d.getAttribute("data-aperta")==="1"?"0":"1"); });
+  });
+  renderCessBu();
+}
+/* Il riepilogo per business unit sta sotto la tabella e si rifa' a ogni scelta: serve a vedere
+   subito l'effetto dell'imputazione, che e' il motivo per cui la colonna esiste. Conta solo le
+   vinte: imputare una trattativa persa non sposta niente. */
+function renderCessBu(){
+  var el=document.getElementById("cessTot"); if(!el||!CESSR)return;
+  var vecchio=el.querySelector("[data-bu-riep]"); if(vecchio)vecchio.remove();
+  var acc={IREC:{n:0,eur:0},RF:{n:0,eur:0},Entrambe:{n:0,eur:0},"":{n:0,eur:0}};
+  CESSR.righe.forEach(function(r){
+    if(r.esito!=="vinta")return;
+    var b=CESS_BU[cessChiave(r)]||"";
+    acc[b].n++; if(r.importo!=null)acc[b].eur+=r.importo;
+  });
+  var p=[];
+  ["IREC","RF","Entrambe",""].forEach(function(k){
+    if(!acc[k].n)return;
+    p.push('<b>'+(k||"non imputate")+'</b> '+nf(acc[k].n)+(acc[k].eur?(" · "+eur(acc[k].eur)):""));
+  });
+  var d=document.createElement("div");
+  d.setAttribute("data-bu-riep","1");
+  d.style.cssText="font-size:12px;color:var(--muted);margin:0 0 12px";
+  d.innerHTML="Vinte per business unit: "+(p.length?p.join(" &nbsp;&middot;&nbsp; "):"nessuna");
+  el.appendChild(d);
+}
+function renderCessFiltro(){
+  var f=document.getElementById("cessFonti"), c=document.getElementById("cessCamp");
+  var vuoto=function(e,msg){ if(e)e.innerHTML='<tbody><tr><td class="muted" style="padding:16px">'+msg+'</td></tr></tbody>'; };
+  if(!CESS){ var m=CESS_ERR?("Nessun dato: "+esc(CESS_ERR)):"Carico…"; vuoto(f,m); vuoto(c,m); return; }
+  var fonti=CESS.fonti||[];
+  if(f){
+    if(!fonti.length)vuoto(f,"Nessun lead intercettato dal filtro.");
+    else{
+      var h='<thead><tr><th class="voce">LeadSource</th>';
+      for(var i=0;i<12;i++)h+='<th>'+MESI[i]+'</th>';
+      h+='<th>Totale</th></tr></thead><tbody>';
+      fonti.forEach(function(r){
+        h+='<tr><td class="voce">'+esc(r.s)+'</td>';
+        for(var j=0;j<12;j++)h+='<td class="tnum">'+(r.mesi[j]==null?'<span class="muted">&mdash;</span>':nf(r.mesi[j]))+'</td>';
+        h+='<td class="tnum" style="font-weight:700">'+nf(r.t)+'</td></tr>';
+      });
+      f.innerHTML=h+'</tbody>';
+    }
+  }
+  var camp=CESS.campagne||[];
+  if(c){
+    if(!camp.length)vuoto(c,"Nessuna campagna con la parola nel nome.");
+    else{
+      var tot=camp.reduce(function(a,x){return a+x.t;},0);
+      var h2='<thead><tr><th class="voce">utm_campaign</th><th>Lead</th><th>% sul totale</th></tr></thead><tbody>';
+      camp.forEach(function(r){
+        h2+='<tr><td class="voce" style="max-width:520px;white-space:normal;word-break:break-word;font-size:12px">'+esc(r.s)+'</td>'
+          +'<td class="tnum">'+nf(r.t)+'</td>'
+          +'<td class="tnum" style="color:var(--cess)">'+(tot?((r.t/tot*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%"):'<span class="muted">&mdash;</span>')+'</td></tr>';
+      });
+      h2+='<tr class="sep"><td class="voce" style="font-weight:800">Totale</td><td class="tnum" style="font-weight:800">'+nf(tot)+'</td><td class="tnum">100%</td></tr>';
+      c.innerHTML=h2+'</tbody>';
+    }
+  }
+}
+function cessShowTab(tab){
+  cessTab=tab;
+  document.querySelectorAll(".cesspanel").forEach(function(p){p.classList.remove("active");});
+  var p=document.getElementById("cesspanel-"+tab); if(p)p.classList.add("active");
+  document.querySelectorAll(".cesstabs button").forEach(function(b){
+    b.setAttribute("aria-selected", b.getAttribute("data-cesstab")===tab?"true":"false");
+  });
+}
 function showView(v){
-  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax"];
+  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax","cessione-dash"];
   if(views.indexOf(v)<0)v="irec-dash";
   currentView=v;
   views.forEach(function(id){var el=document.getElementById("view-"+id); if(el)el.style.display=(id===v)?"":"none";});
@@ -4743,6 +5028,7 @@ function showView(v){
   if(v==="irec-tax")renderTaxonomyIREC();
   if(v==="rf-dash")renderRFActive();
   if(v==="incassi-dash"){renderIncassi();renderIncassiCamp();caricaIncassi();}
+  if(v==="cessione-dash"){renderCessFunnel();renderCessTrattative();renderCessFiltro();caricaCessione();}
   updateOverlay();
   try{localStorage.setItem("irec_view",v);}catch(e){}
   scriviAncora();
@@ -4938,6 +5224,7 @@ function initControls(){
   var rfb=document.getElementById("rfRefreshBtn"); if(rfb)rfb.addEventListener("click",refreshRF);
   document.querySelectorAll(".rftabs button").forEach(function(b){ b.addEventListener("click",function(){rfShowTab(b.getAttribute("data-rftab"));}); });
   document.querySelectorAll(".inctabs button").forEach(function(b){ b.addEventListener("click",function(){incShowTab(b.getAttribute("data-inctab"));}); });
+  document.querySelectorAll(".cesstabs button").forEach(function(b){ b.addEventListener("click",function(){cessShowTab(b.getAttribute("data-cesstab"));}); });
   var _wcsv=document.getElementById("rfWalCsv"); if(_wcsv)_wcsv.addEventListener("click",walletCsv);
   var _wq=document.getElementById("rfWalQ");
   if(_wq)_wq.addEventListener("input",function(){walQ=_wq.value; renderWallet(); _wq.focus();});
