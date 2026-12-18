@@ -376,6 +376,7 @@
           <span class="hint">Colore cella = Real vs Budget &middot; <span style="color:var(--good)">verde &ge; target</span> &middot; <span style="color:var(--bad)">rosso &lt; target</span></span>
         </div>
         <div class="card-b scroll"><table id="momTable"></table></div>
+        <p class="hint" id="momCessNota" style="display:none;color:var(--muted);font-size:12px;margin:10px 16px 14px;max-width:980px;line-height:1.65;border-left:3px solid var(--cess);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px"></p>
       </div>
       <div class="card" style="margin-bottom:18px">
         <div class="card-h">
@@ -731,6 +732,7 @@
     <div class="card">
       <div class="card-h"><h2>PV Fatturato RF &mdash; Budget vs Real</h2><span class="hint" id="rfCap"></span></div>
       <div class="card-b scroll"><table id="rfTable"></table></div>
+      <p class="hint" id="rfCessNota" style="display:none;color:var(--muted);font-size:12px;margin:10px 16px 14px;max-width:980px;line-height:1.65;border-left:3px solid var(--cess);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px"></p>
     </div>
     <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 0">
       Tutti gli importi sono <b>al netto IVA</b>. Il <b>Fatturato</b> conta solo l&rsquo;incassato/confermato: Online con <b>pagamento completato</b> (Shopify <code>net_sales</code>, esclusi i <i>pending</i>) + Offline/Partner in stage <b>Chiuso-Vinto</b> (Salesforce, RecordType <i>Rintraccio Facile</i>). I <b>Partner</b> sono gli importi tondi (multipli di 1.000&euro;), l&rsquo;<b>Offline</b> il resto. &middot;
@@ -2168,7 +2170,8 @@ function renderMoM(){
       });
     }
     if(isV && vintiExpanded){
-      [{lab:"di cui Nuovi",data:NUOVI,tip:"Clienti netti nuovi (dedup per Account, esclusi i clienti gia' vinti in passato)."},{lab:"di cui Upsell",data:UPSELL,tip:"Duplicati dello stesso mese + clienti gia' vinti in passato ri-taggati chiuso-vinto (nuovo contratto). Nuovi + Upsell = TOT."}].forEach(function(sub){
+      var _cI=cessPerBu("IREC");
+      [{lab:"di cui Nuovi",data:NUOVI,tip:"Clienti netti nuovi (dedup per Account, esclusi i clienti gia' vinti in passato)."},{lab:"di cui Upsell",data:UPSELL,tip:"Duplicati dello stesso mese + clienti gia' vinti in passato ri-taggati chiuso-vinto (nuovo contratto). Nuovi + Upsell = TOT."},{lab:"di cui venduti per cessione",data:_cI.n,reso:true,tip:"Dal resoconto commerciale, imputati a IREC nella tab Cessione. Non si sommano a Nuovi e Upsell: sono gia' dentro il TOT."}].forEach(function(sub){
         body+='<tr><td class="voce" style="padding-left:30px;font-weight:400;font-style:italic;color:var(--muted)" title="'+sub.tip+'">&#8226; '+sub.lab+'</td>';
         for(var m=0;m<12;m++){var sv=sub.data[m];body+='<td class="tnum'+(m===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(sv==null?'<span class="muted">&mdash;</span>':nf(sv))+'</td>';}
         body+='</tr>';
@@ -2184,9 +2187,21 @@ function renderMoM(){
       body+='<td class="'+(mv===CUR_MONTH-1?'now':'')+'">'+vtxt+'</td>';
     }
     body+='</tr>';
+    /* L'importo delle stesse cessioni, sulla riga sotto il Venduto: il numero senza l'importo
+       dice quante, non quanto, ed e' l'importo quello che si confronta col budget. */
+    var _cE=cessPerBu("IREC");
+    if(_cE.tot){
+      body+='<tr><td class="voce" style="padding-left:30px;font-weight:400;font-style:italic;color:var(--muted)" title="Dal resoconto commerciale, imputati a IREC nella tab Cessione. Gia&rsquo; compreso nel Venduto qui sopra.">&#8226; di cui per cessione <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span></td>';
+      for(var mc=0;mc<12;mc++){var cv=_cE.eur[mc];
+        body+='<td class="tnum'+(mc===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(cv==null?'<span class="muted">&mdash;</span>':eur(cv))+'</td>';}
+      body+='</tr>';
+    }
   }
   body+='</tbody>';
   document.getElementById("momTable").innerHTML=head+body;
+  var _nI=document.getElementById("momCessNota");
+  if(_nI){var _cN=cessPerBu("IREC"), _t=(funnel==="general")?cessNotaBu(_cN,"IREC"):"";
+    _nI.innerHTML=_t; _nI.style.display=_t?"":"none";}
   var cx=document.querySelector("#momTable .cx-row"); if(cx){var tc=function(){contattExpanded=!contattExpanded;renderMoM();};cx.addEventListener("click",tc);cx.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();tc();}});}
   var ir=document.querySelector("#momTable .ir-row"); if(ir){var ti=function(){irrExpanded=!irrExpanded;renderMoM();};ir.addEventListener("click",ti);ir.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();ti();}});}
   var vt=document.querySelector("#momTable .vt-row"); if(vt){var tv=function(){vintiExpanded=!vintiExpanded;renderMoM();};vt.addEventListener("click",tv);vt.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();tv();}});}
@@ -3373,11 +3388,18 @@ function renderRF(){
   body+=line("Offline",{bud:bOff,real:off,sub:"SF Chiuso-Vinto, non tondi",pend:offP});
   body+=line("Partner",{bud:bPart,real:part,sub:"SF Chiuso-Vinto, tondi",pend:partP});
   body+=line("Totale Fatturato",{bud:fatB,real:fatR,bold:true});
+  var _cR=cessPerBu("RF");
+  if(_cR.eur[i]!=null)
+    body+=line('di cui per cessione <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span>',
+      {real:_cR.eur[i],indent:true,noDelta:true,tip:"Dal resoconto commerciale, imputati a RF nella tab Cessione. Gia' compreso nel Totale Fatturato qui sopra."});
   body+=sec("Ordini &amp; AOV");
   body+=line("Numero ordini",{bud:ordTotB,real:ordTotR,fmt:"num",bold:true});
   body+=line("Online",{bud:ordOnB,real:ordOnR,fmt:"num",indent:true,sub:"solo ordini con incasso &gt; 0"});
   body+=line("Offline",{bud:ordOffB,real:ordOffR,fmt:"num",indent:true});
   body+=line("Partner",{bud:null,real:ordPartR,fmt:"num",indent:true,sub:"SF Chiuso-Vinto, tondi"});
+  if(_cR.n[i]!=null)
+    body+=line('di cui venduti per cessione <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span>',
+      {real:_cR.n[i],fmt:"num",indent:true,noDelta:true,tip:"Dal resoconto commerciale, imputati a RF nella tab Cessione. Gia' compresi negli ordini qui sopra."});
   body+=line("AOV / ticket medio",{bud:aovB,real:aovR,fmt:"aov"});
   body+=sec("Fatturato per Gestore &middot; Spontaneo + Gestito = Totale");
   body+=line("Spontaneo (non gestito)",{bud:RFB.spont[i],real:spontR,sub:"online senza codice venditore"});
@@ -3400,6 +3422,8 @@ function renderRF(){
   body+=line("Valore ordini pagati con Wallet",{real:(walV?walV:null),noDelta:true,sub:"valore prima dello sconto &middot; fuori dal fatturato, la ricarica &egrave; gi&agrave; nei Partner"});
   body+='</tbody>';
   el.innerHTML=head+body;
+  var _nR=document.getElementById("rfCessNota");
+  if(_nR){var _tR=cessNotaBu(_cR,"RF"); _nR.innerHTML=_tR; _nR.style.display=_tR?"":"none";}
   var pr=el.querySelector(".rfpend-row"); if(pr){var tgp=function(){rfPendExp=!rfPendExp;renderRFActive();}; pr.addEventListener("click",tgp); pr.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tgp();}});}
   // badge "in attesa" sulle righe Online/Offline/Partner: apre la sezione In attesa
   el.querySelectorAll(".rfpend-jump").forEach(function(bd){var op=function(e){e.stopPropagation();rfPendExp=true;renderRFActive();}; bd.addEventListener("click",op); bd.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();op(e);}});});
@@ -4828,6 +4852,55 @@ var cessTab="funnel";
 var CESS_BU={};
 try{CESS_BU=JSON.parse(localStorage.getItem("cessione_bu")||"{}")||{};}catch(e){CESS_BU={};}
 function cessSalvaBu(){try{localStorage.setItem("cessione_bu",JSON.stringify(CESS_BU));}catch(e){}}
+
+/* ---------- "di cui venduti per cessione" dentro IREC e RF ----------
+   I vinti per cessione arrivano dal resoconto commerciale, non da Salesforce, e l'imputazione
+   a IREC o a RF la decide lei riga per riga nella tab Cessione. Qui si raccolgono per mese.
+
+   Una riga sta DENTRO i totali della dashboard solo se l'opportunita' esiste davvero in
+   Salesforce: nel foglio diverse righe hanno "Non ancora creata" al posto del nome, e quelle
+   in Salesforce non ci sono. Sommarle ai vinti direbbe che li' dentro ci sono, e non e' vero:
+   quindi si contano a parte e si dicono a parte. "di cui" deve voler dire di cui davvero. */
+function cessFuoriSf(r){
+  var o=String((r&&r.opp)||"").trim();
+  return !o || /non\s+ancora\s+creata/i.test(o);
+}
+/* Il resoconto arriva dopo il primo disegno di IREC e RF, e cambiare business unit nella tab
+   Cessione cambia i loro numeri: senza questo, le righe "di cui" restano ferme a quello che
+   c'era al caricamento e si leggono come un dato, non come un ritardo. */
+function cessRinfrescaBu(){
+  try{ if(typeof renderMoM==="function"&&document.getElementById("momTable"))renderMoM(); }catch(e){}
+  try{ if(typeof renderRFActive==="function"&&document.getElementById("rfTable"))renderRFActive(); }catch(e){}
+}
+function cessPerBu(bu){
+  var n=new Array(12).fill(null), e=new Array(12).fill(null);
+  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0;
+  if(CESSR&&CESSR.righe)CESSR.righe.forEach(function(r){
+    if(r.esito!=="vinta")return;
+    var b=CESS_BU[cessChiave(r)]||"";
+    if(!b){senzaBu++;return;}
+    if(b!==bu)return;
+    if(cessFuoriSf(r)){fuori++; if(r.importo!=null)fuoriEur+=r.importo; return;}
+    var i=r.data?(+r.data.slice(5,7))-1:-1;
+    if(!(i>=0&&i<12)){senzaData++;return;}
+    n[i]=(n[i]||0)+1;
+    if(r.importo!=null)e[i]=(e[i]||0)+r.importo;
+  });
+  var tot=0; n.forEach(function(v){tot+=(v||0);});
+  return {n:n,eur:e,tot:tot,fuori:fuori,fuoriEur:fuoriEur,senzaBu:senzaBu,senzaData:senzaData};
+}
+/* La nota sotto le tabelle: dice da dove viene il numero e che cosa non ci sta dentro. */
+function cessNotaBu(c,bu){
+  if(!CESSR)return "";
+  var p=['I <b>venduti per cessione</b> vengono dal <b>resoconto commerciale</b>, non da Salesforce,'
+        +' e l\u2019imputazione a '+bu+' la scegli tu riga per riga nella tab <b>Cessione</b>.'];
+  if(c.tot)p.push('Sono <b>dentro</b> i numeri qui sopra, non in aggiunta: l\u2019opportunity esiste in Salesforce ed \u00e8 gi\u00e0 contata.');
+  if(c.fuori)p.push('<b>'+nf(c.fuori)+'</b> vinte imputate a '+bu+' hanno <i>Non ancora creata</i> al posto dell\u2019opportunit\u00e0'
+        +(c.fuoriEur?' ('+eur(c.fuoriEur)+')':'')+': in Salesforce non esistono, quindi <b>non</b> sono nei totali e non le ho sommate.');
+  if(c.senzaBu)p.push('<b>'+nf(c.senzaBu)+'</b> vinte non hanno ancora una business unit: non entrano n\u00e9 in IREC n\u00e9 in RF finch\u00e9 non le assegni.');
+  if(c.senzaData)p.push('<b>'+nf(c.senzaData)+'</b> senza data utilizzabile, fuori dallo spaccato per mese.');
+  return p.join(' ');
+}
 function cessChiave(r){return (String(r.cliente||r.opp||"").trim().toLowerCase())+"|"+(r.data||r.dataTesto||"");}
 
 /* Un riquadro e non testo nudo: a tutta larghezza, in rosso e senza contorno, un errore si
@@ -4863,9 +4936,9 @@ function caricaCessione(){
         if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
       .then(function(j){CESSR=j; CESSR_ERR=""; CESSR_INCORSO=false;
         /* anche il funnel: le sue ultime due righe vengono da qui */
-        renderCessTrattative(); renderCessFunnel(); cessStatoScrivi();})
+        renderCessTrattative(); renderCessFunnel(); cessStatoScrivi(); cessRinfrescaBu();})
       .catch(function(e){CESSR=null; CESSR_ERR=String((e&&e.message)||e); CESSR_INCORSO=false;
-        renderCessTrattative(); renderCessFunnel(); cessStatoScrivi();});
+        renderCessTrattative(); renderCessFunnel(); cessStatoScrivi(); cessRinfrescaBu();});
   }
 }
 function renderCessFunnel(){
@@ -5030,7 +5103,7 @@ function renderCessTrattative(){
       var k=sel.getAttribute("data-k");
       if(sel.value)CESS_BU[k]=sel.value; else delete CESS_BU[k];
       sel.setAttribute("data-bu",sel.value);
-      cessSalvaBu(); renderCessBu();
+      cessSalvaBu(); renderCessBu(); cessRinfrescaBu();
     });
   });
   el.querySelectorAll(".cess-nota").forEach(function(d){
@@ -5120,6 +5193,8 @@ function showView(v){
   var rbar=document.getElementById("refreshBar"); if(rbar&&!onDash)rbar.style.display="none";
   if(v==="irec-tax")renderTaxonomyIREC();
   if(v==="rf-dash")renderRFActive();
+  /* Il resoconto serve anche qui: IREC e RF mostrano i "di cui venduti per cessione". */
+  if(v==="irec-dash"||v==="rf-dash")caricaCessione();
   if(v==="incassi-dash"){renderIncassi();renderIncassiCamp();caricaIncassi();}
   if(v==="cessione-dash"){renderCessFunnel();renderCessTrattative();renderCessFiltro();caricaCessione();}
   updateOverlay();
