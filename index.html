@@ -253,6 +253,12 @@
   .taxintro{font-size:13.5px;line-height:1.65;color:var(--muted);margin:0 0 4px}
   .taxul{margin:0;padding-left:20px;columns:2;column-gap:34px;font-size:13px;line-height:1.7;color:var(--ink)}
   .taxul li{break-inside:avoid;margin-bottom:2px}
+  /* Una colonna: la .taxul a due colonne va bene per elenchi di nomi, non per spiegazioni. */
+  .taxbul{margin:0 0 4px;padding-left:19px;font-size:13.5px;line-height:1.65;color:var(--muted)}
+  .taxbul li{margin-bottom:7px}
+  .taxbul li>b:first-child{color:var(--ink)}
+  .taxh{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:22px 0 9px}
+  .taxh:first-child{margin-top:4px}
   @media(max-width:640px){.taxul{columns:1}}
   /* tabella Tassonomia: si adatta al testo, niente scorrimento orizzontale */
   #taxIrecBody{table-layout:fixed;width:100%}
@@ -1173,19 +1179,50 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
       <div class="card-h"><h2>Tassonomia Cessione &middot; come sono filtrate le voci</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
 
-        <p class="taxintro"><b>Base comune.</b> Un contatto &egrave; di <b>Cessione</b> quando <b>cession</b> compare nella <b>sorgente dichiarata</b> (<code>LeadSource</code>) oppure in uno dei <b>parametri utm del link</b> (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta che la trovi in <b>uno solo</b> di questi cinque campi. Anno 2026. Si cerca la <b>radice</b> e non un elenco di grafie, cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una. Il prezzo di questa larghezza &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>: per questo la dashboard ha la tab <b>Che cosa prende il filtro</b>, dove le sorgenti e le campagne intercettate si leggono una per una. Se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede l&igrave;</b>, invece di gonfiare un totale in silenzio.</p>
+        <p class="taxh">Che cosa entra nel conteggio</p>
+        <ul class="taxbul">
+          <li><b>Il filtro.</b> Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) oppure in uno dei quattro parametri utm del link (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta <b>uno solo</b> dei cinque campi. Anno 2026.</li>
+          <li><b>Si cerca la radice</b>, non un elenco di grafie: cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una.</li>
+          <li><b>Il prezzo di questa larghezza</b> &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>. Per questo c&rsquo;&egrave; la tab <b>Che cosa prende il filtro</b>: se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede l&igrave;</b>, invece di gonfiare un totale in silenzio.</li>
+        </ul>
 
-        <p class="taxintro"><b>Le voci del funnel sono le stesse del funnel IREC</b>, riusate con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente.</p>
+        <p class="taxh">Come si incastra con IREC e RF</p>
+        <ul class="taxbul">
+          <li><b>Cessione non &egrave; una terza business unit.</b> Si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra <b>caso per caso</b>, nella tab <b>Trattative</b>.</li>
+          <li><b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle <b>non vanno sommate</b>. &Egrave; una lente sopra gli stessi lead, non un binario separato.</li>
+          <li><b>Al contrario di Incassi Intelligenti, Cessione non viene tolta dal funnel IREC.</b> Toglierla cambierebbe numeri IREC gi&agrave; pubblicati, per un prodotto che a IREC appartiene davvero, almeno in parte.</li>
+          <li><b>Le voci del funnel sono le stesse del funnel IREC</b>, riusate con gli stessi criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente.</li>
+        </ul>
 
-        <p class="taxintro"><b>Cessione non &egrave; una terza business unit.</b> Questi lead sono contati <b>anche dentro IREC</b>, e le due tabelle <b>non vanno sommate</b>. La cessione si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra <b>caso per caso</b>, nella tab <b>Trattative</b>. Per questo, al contrario di <b>Incassi Intelligenti</b>, Cessione <b>non viene tolta</b> dal funnel IREC: toglierla cambierebbe numeri IREC gi&agrave; pubblicati per un prodotto che a IREC appartiene davvero, almeno in parte. &Egrave; <b>una lente sopra gli stessi lead</b>, non un binario separato.</p>
+        <p class="taxh">Due fonti, e si riconoscono a vista</p>
+        <ul class="taxbul">
+          <li><b>Le righe segnate <span style="color:var(--cess)">&#9679; resoconto</span> non vengono da Salesforce</b>, ma dal <b>foglio commerciale di Massimo</b>. Una cessione &egrave; chiusa quando &egrave; chiusa l&igrave;: Salesforce su questo prodotto resta indietro.</li>
+          <li><b>Di Salesforce resta solo <i>Lead totali</i></b>, che &egrave; la cima del funnel e misura proprio quello: quanti contatti sono arrivati.</li>
+          <li><b>MQL, SQL e Trattative di Salesforce sono state tolte.</b> Contavano tutti i contatti col filtro cessione, non le trattative lavorate: due popolazioni diverse nella stessa colonna facevano un funnel che <b>cresceva invece di restringersi</b>.</li>
+        </ul>
 
-        <p class="taxintro"><b>Due fonti, e si riconoscono a vista.</b> Le righe segnate <b style="color:var(--cess)">&#9679; resoconto</b> <b>non vengono da Salesforce</b>: vengono dal <b>foglio commerciale di Massimo</b>. Una cessione &egrave; chiusa quando &egrave; chiusa l&igrave;, e Salesforce su questo prodotto resta indietro. Le due fonti convivono nella stessa tabella invece di scegliere: il confronto fra quello che dice Salesforce e quello che dice il foglio sta sotto, nella dashboard.</p>
+        <p class="taxh">MQL e SQL: lo stadio lo dice l&rsquo;opportunit&agrave;</p>
+        <ul class="taxbul">
+          <li><b>Opportunit&agrave; non ancora creata &rarr; MQL.</b> Il commerciale ha il contatto in mano ma non ha aperto niente in Salesforce.</li>
+          <li><b>Opportunit&agrave; creata &rarr; SQL.</b> Esiste un record: la trattativa &egrave; stata qualificata e aperta.</li>
+          <li><b>&Egrave; la regola di chi tiene il foglio</b>, ed &egrave; l&rsquo;unica leggibile l&igrave; dentro: una riga senza opportunit&agrave; in Salesforce <b>non esiste proprio</b>.</li>
+          <li><b>Le righe senza data finiscono in <i>non collocabili</i></b>, non nel nulla. Senza quella voce, MQL + SQL non farebbe il numero di righe del foglio e la differenza non si spiegherebbe.</li>
+        </ul>
 
-        <p class="taxintro"><b>MQL e SQL si leggono dall&rsquo;opportunit&agrave;, e vengono dal foglio.</b> Se l&rsquo;opportunit&agrave; <b>non &egrave; ancora stata creata</b>, il contatto &egrave; fermo a <b>MQL</b>; se l&rsquo;opportunit&agrave; <b>c&rsquo;&egrave;</b>, il commerciale l&rsquo;ha qualificata e aperta, quindi &egrave; <b>SQL</b>. &Egrave; la regola di chi tiene il foglio, ed &egrave; l&rsquo;unica leggibile l&igrave; dentro: una riga senza opportunit&agrave; in Salesforce <b>non esiste proprio</b>. &middot; Su questo prodotto <b>Salesforce non dice lo stadio</b>: le sue voci MQL, SQL e Trattative c&rsquo;erano e sono state <b>tolte</b>, perch&eacute; contavano tutti i contatti col filtro cessione e non le trattative lavorate. Due popolazioni diverse nella stessa colonna facevano un funnel che <b>cresceva invece di restringersi</b>. Di Salesforce resta la riga <b>Lead totali</b>, che &egrave; la cima del funnel e misura proprio quello: quanti contatti sono arrivati.</p>
+        <p class="taxh">Da LEAD e Da IREC: la divisione che decide il ROAS</p>
+        <ul class="taxbul">
+          <li><b>Il foglio ha due blocchi</b>, e la divisione non &egrave; un dettaglio di impaginazione: <b>Da LEAD</b> sono arrivati dalla <b>pubblicit&agrave;</b>, <b>Da IREC</b> erano <b>gi&agrave; clienti nostri</b>.</li>
+          <li><b>Il ROAS mette al numeratore solo il venduto da LEAD.</b> Per un cliente che avevamo gi&agrave; <b>non abbiamo speso un euro di ADV</b>, e contarlo gonfierebbe il ritorno della pubblicit&agrave; con fatturato che la pubblicit&agrave; non ha portato.</li>
+          <li><b>Sul 2026 la differenza ribalta la lettura:</b> il venduto di tutte le vinte &egrave; <b>6.100&nbsp;&euro;</b>, quello da LEAD <b>2.600&nbsp;&euro;</b>. Contarle tutte darebbe un ROAS quasi <b>due volte e mezzo</b> quello vero, e lo porterebbe <b>sopra</b> il pareggio quando invece sta <b>sotto</b>.</li>
+          <li><b>Il totale d&rsquo;anno non &egrave; la somma dei dodici mesi</b> ma venduto totale diviso spesa totale: sommare percentuali non vuol dire niente. Mese con spesa e senza vendite: <b>0%</b>, che &egrave; un&rsquo;informazione. Mese senza spesa: <b>&mdash;</b>, perch&eacute; dividere per zero no.</li>
+        </ul>
 
-        <p class="taxintro"><b>Da LEAD e Da IREC: la divisione che decide il ROAS.</b> Il foglio &egrave; diviso in due blocchi, e la divisione non &egrave; un dettaglio di impaginazione. <b>Da LEAD</b> sono arrivati dalla <b>pubblicit&agrave;</b>; <b>Da IREC</b> erano <b>gi&agrave; clienti nostri</b>. Per questo il <b>ROAS</b> mette al numeratore <b>solo il venduto da LEAD</b>: per un cliente che avevamo gi&agrave; <b>non abbiamo speso un euro di ADV</b>, e contarlo gonfierebbe il ritorno della pubblicit&agrave; con fatturato che la pubblicit&agrave; non ha portato. Sul 2026 la differenza &egrave; grossa: il venduto di tutte le vinte &egrave; <b>6.100&nbsp;&euro;</b>, quello <b>da LEAD</b> &egrave; <b>2.600&nbsp;&euro;</b>. Contarle tutte darebbe un ROAS <b>quasi due volte e mezzo</b> quello vero, e lo porterebbe sopra il pareggio quando invece sta sotto.</p>
-
-        <p class="taxintro"><b>Il mese delle righe del resoconto &egrave; un&rsquo;approssimazione, e va saputo prima di leggerlo.</b> &Egrave; il mese della colonna <b>Data</b> del foglio, che <b>non &egrave; la data di chiusura</b>: il foglio non ce l&rsquo;ha. Su tre vinte su quattro coincide, sulla quarta no (<i>SYSTEM</i> &egrave; in elenco al <b>13/10</b> ma la nota dice firmata il <b>14/12</b>). Il <b>totale dell&rsquo;anno &egrave; solido</b>, la <b>ripartizione sui mesi</b> no. Se serve esatta, basta una colonna <b>data di chiusura</b> nel foglio.</p>
+        <p class="taxh">Limiti da sapere prima di leggere i numeri</p>
+        <ul class="taxbul">
+          <li><b>Il mese delle righe del resoconto &egrave; un&rsquo;approssimazione.</b> &Egrave; il mese della colonna <b>Data</b>, che <b>non &egrave; la data di chiusura</b>: il foglio non ce l&rsquo;ha. Su tre vinte su quattro coincide, sulla quarta no (<i>SYSTEM</i> &egrave; in elenco al <b>13/10</b>, ma la nota dice firmata il <b>14/12</b>). Il <b>totale d&rsquo;anno &egrave; solido</b>, la ripartizione sui mesi no. Se serve esatta, basta una colonna <b>data di chiusura</b> nel foglio.</li>
+          <li><b>Il Venduto &egrave; un pavimento, non un fatturato.</b> La colonna si chiama <i>possibile importo contratto (minimo)</i>, e le righe con <b>N.D.</b> contano come vinte ma portano <b>zero euro</b>.</li>
+          <li><b>Se un account pubblicitario non si legge</b>, la riga <b>Budget ADV speso</b> conta solo quelli rimasti e il motivo compare in testa alla tabella: una spesa parziale spacciata per totale falserebbe il ROAS <b>verso l&rsquo;alto</b>.</li>
+        </ul>
 
       </div>
       <div class="card-b" style="padding:6px 14px 16px"><table class="rftaxtbl">
