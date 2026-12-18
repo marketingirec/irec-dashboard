@@ -315,6 +315,7 @@
     <div class="mm-group mm-cessione">
       <span class="mm-title">Cessione</span>
       <button class="mm-item" data-view="cessione-dash">Dashboard</button>
+      <button class="mm-item" data-view="cessione-tax">Tassonomia Cessione</button>
     </div>
   </nav>
 
@@ -1124,11 +1125,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         <div class="card-b scroll"><table id="cessTable"></table></div>
         <div id="cessAdvErr" style="display:none;border-left:3px solid var(--warn);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px;margin:0 16px 12px;font-size:12px;line-height:1.55;color:var(--muted)"></div>
         <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px;max-width:980px;line-height:1.65">
-          Le voci del funnel sono <b>le stesse del funnel IREC</b>, con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente. &middot;
-          <b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle non vanno sommate. La cessione non &egrave; una terza business unit: si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra caso per caso, nella tab <b>Trattative</b>. Per questo, al contrario di Incassi Intelligenti, Cessione <b>non viene tolta</b> dal funnel IREC: toglierla cambierebbe numeri IREC gi&agrave; pubblicati per un prodotto che a IREC appartiene davvero, almeno in parte. &egrave; una lente sopra gli stessi lead, non un binario separato. &middot;
-          Le ultime due righe, segnate <b>&#9679; resoconto</b>, <b>non vengono da Salesforce</b>: una cessione &egrave; chiusa quando &egrave; chiusa nel foglio di Massimo, e Salesforce su questo prodotto resta indietro. Il confronto fra le due fonti sta sotto. &middot;
-          <b>Budget ADV speso</b>, in testa, &egrave; la spesa delle campagne che hanno <b>cession</b> nel nome, cercata in <b>tutti e quattro</b> gli account (Meta e Google, IREC e RF): la cessione si vende da tutte e due le parti, e guardare solo IREC vorrebbe dire dichiarare zero su met&agrave; dei canali. Quali campagne ci sono dentro si vede nella tab <b>Che cosa prende il filtro</b>. &middot;
-          Il <b>mese</b> delle due righe del resoconto &egrave; quello della colonna <b>Data</b> del foglio, che <b>non &egrave; la data di chiusura</b>: il foglio non ce l&rsquo;ha. Su tre vinte su quattro coincide, sulla quarta no (SYSTEM &egrave; in elenco al 13/10 ma la nota dice firmata il 14/12). Il <b>totale dell&rsquo;anno &egrave; solido</b>, la ripartizione sui mesi &egrave; un&rsquo;approssimazione. Se serve esatta, basta una colonna <b>data di chiusura</b> nel foglio.
+          Le voci di Salesforce sono <b>le stesse del funnel IREC</b>; quelle segnate <b style="color:var(--cess)">&#9679; resoconto</b> vengono dal <b>foglio commerciale</b>, non da Salesforce, e <b>MQL</b> e <b>SQL</b> l&igrave; si leggono dall&rsquo;<b>opportunit&agrave;</b>: se non &egrave; stata creata &egrave; MQL, se c&rsquo;&egrave; &egrave; SQL. Il <b>ROAS</b> conta <b>solo il venduto da LEAD</b>, perch&eacute; i clienti che avevamo gi&agrave; non li ha portati l&rsquo;ADV. &middot; Questi lead sono <b>contati anche dentro IREC</b> e le due tabelle <b>non vanno sommate</b>. &middot; Il mese delle righe del resoconto &egrave; quello della colonna <b>Data</b>, che non &egrave; la data di chiusura: il totale d&rsquo;anno &egrave; solido, la ripartizione sui mesi &egrave; un&rsquo;approssimazione. &middot; Tutto il resto, con i perch&eacute;, sta nella <b>Tassonomia Cessione</b>.
         </p>
       </div>
     </div>
@@ -1167,6 +1164,46 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) o in uno dei quattro parametri utm del link (<code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>). Basta che la trovi in <b>uno solo</b> dei cinque campi. Si cerca la <b>radice</b> e non un elenco di grafie, cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una. &middot;
         Il prezzo di questa larghezza &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>. Per questo ci sono queste due tabelle: se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede qui</b>, invece di gonfiare un totale in silenzio. Si stringe allora, sapendo che cosa si sta escludendo.
       </p>
+
+      <p class="hint" style="color:var(--muted);font-size:12px;margin:22px 2px 0;max-width:980px;line-height:1.65">Come si leggono <b>MQL</b>, <b>SQL</b> e <b>ROAS</b> di questo prodotto, e perch&eacute; <b>Da LEAD</b> e <b>Da IREC</b> non valgono uguale, sta nella <b>Tassonomia Cessione</b>, nel menu qui sopra.</p>
+    </div>
+  </div>
+  <div id="view-cessione-tax" class="view" style="display:none">
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-h"><h2>Tassonomia Cessione &middot; come sono filtrate le voci</h2></div>
+      <div class="card-b" style="padding:16px 18px 6px">
+
+        <p class="taxintro"><b>Base comune.</b> Un contatto &egrave; di <b>Cessione</b> quando <b>cession</b> compare nella <b>sorgente dichiarata</b> (<code>LeadSource</code>) oppure in uno dei <b>parametri utm del link</b> (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta che la trovi in <b>uno solo</b> di questi cinque campi. Anno 2026. Si cerca la <b>radice</b> e non un elenco di grafie, cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una. Il prezzo di questa larghezza &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>: per questo la dashboard ha la tab <b>Che cosa prende il filtro</b>, dove le sorgenti e le campagne intercettate si leggono una per una. Se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede l&igrave;</b>, invece di gonfiare un totale in silenzio.</p>
+
+        <p class="taxintro"><b>Le voci del funnel sono le stesse del funnel IREC</b>, riusate con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente.</p>
+
+        <p class="taxintro"><b>Cessione non &egrave; una terza business unit.</b> Questi lead sono contati <b>anche dentro IREC</b>, e le due tabelle <b>non vanno sommate</b>. La cessione si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra <b>caso per caso</b>, nella tab <b>Trattative</b>. Per questo, al contrario di <b>Incassi Intelligenti</b>, Cessione <b>non viene tolta</b> dal funnel IREC: toglierla cambierebbe numeri IREC gi&agrave; pubblicati per un prodotto che a IREC appartiene davvero, almeno in parte. &Egrave; <b>una lente sopra gli stessi lead</b>, non un binario separato.</p>
+
+        <p class="taxintro"><b>Due fonti, e si riconoscono a vista.</b> Le righe segnate <b style="color:var(--cess)">&#9679; resoconto</b> <b>non vengono da Salesforce</b>: vengono dal <b>foglio commerciale di Massimo</b>. Una cessione &egrave; chiusa quando &egrave; chiusa l&igrave;, e Salesforce su questo prodotto resta indietro. Le due fonti convivono nella stessa tabella invece di scegliere: il confronto fra quello che dice Salesforce e quello che dice il foglio sta sotto, nella dashboard.</p>
+
+        <p class="taxintro"><b>MQL e SQL nel resoconto si leggono dall&rsquo;opportunit&agrave;.</b> Se l&rsquo;opportunit&agrave; <b>non &egrave; ancora stata creata</b>, il contatto &egrave; fermo a <b>MQL</b>; se l&rsquo;opportunit&agrave; <b>c&rsquo;&egrave;</b>, il commerciale l&rsquo;ha qualificata e aperta, quindi &egrave; <b>SQL</b>. &Egrave; la regola di chi tiene il foglio, ed &egrave; l&rsquo;unica leggibile l&igrave; dentro: una riga senza opportunit&agrave; in Salesforce <b>non esiste proprio</b>. Le voci <b>MQL</b> e <b>SQL</b> di Salesforce restano sopra, con la loro etichetta, e <b>non coincidono</b> con queste: sono <b>due popolazioni diverse</b> &mdash; Salesforce conta tutti i contatti che passano il filtro cessione, il resoconto conta le <b>trattative che il commerciale ha davvero lavorato</b>. Sovrapporle farebbe sparire la differenza invece di spiegarla.</p>
+
+        <p class="taxintro"><b>Da LEAD e Da IREC: la divisione che decide il ROAS.</b> Il foglio &egrave; diviso in due blocchi, e la divisione non &egrave; un dettaglio di impaginazione. <b>Da LEAD</b> sono arrivati dalla <b>pubblicit&agrave;</b>; <b>Da IREC</b> erano <b>gi&agrave; clienti nostri</b>. Per questo il <b>ROAS</b> mette al numeratore <b>solo il venduto da LEAD</b>: per un cliente che avevamo gi&agrave; <b>non abbiamo speso un euro di ADV</b>, e contarlo gonfierebbe il ritorno della pubblicit&agrave; con fatturato che la pubblicit&agrave; non ha portato. Sul 2026 la differenza &egrave; grossa: il venduto di tutte le vinte &egrave; <b>6.100&nbsp;&euro;</b>, quello <b>da LEAD</b> &egrave; <b>2.600&nbsp;&euro;</b>. Contarle tutte darebbe un ROAS <b>quasi due volte e mezzo</b> quello vero, e lo porterebbe sopra il pareggio quando invece sta sotto.</p>
+
+        <p class="taxintro"><b>Il mese delle righe del resoconto &egrave; un&rsquo;approssimazione, e va saputo prima di leggerlo.</b> &Egrave; il mese della colonna <b>Data</b> del foglio, che <b>non &egrave; la data di chiusura</b>: il foglio non ce l&rsquo;ha. Su tre vinte su quattro coincide, sulla quarta no (<i>SYSTEM</i> &egrave; in elenco al <b>13/10</b> ma la nota dice firmata il <b>14/12</b>). Il <b>totale dell&rsquo;anno &egrave; solido</b>, la <b>ripartizione sui mesi</b> no. Se serve esatta, basta una colonna <b>data di chiusura</b> nel foglio.</p>
+
+      </div>
+      <div class="card-b" style="padding:6px 14px 16px"><table class="rftaxtbl">
+        <thead><tr><th>Voce</th><th>Fonte e data</th><th>Come &egrave; calcolata</th></tr></thead>
+        <tbody>
+          <tr><td class="voce">Budget ADV speso</td><td>Meta e Google Ads &middot; <code>spend</code> per campagna</td><td>La spesa delle campagne che hanno <b>cession</b> nel nome, cercata in <b>tutti e quattro gli account</b>: Meta IREC, Meta RF, Google IREC, Google RF. La cessione si vende da tutte e due le parti, e guardare solo IREC vorrebbe dire <b>dichiarare zero su met&agrave; dei canali</b>. Quali campagne ci sono dentro si vede nella tab <b>Che cosa prende il filtro</b>. Se un account non si legge, la riga <b>conta solo quelli rimasti</b> e il motivo compare in testa alla tabella: una spesa parziale spacciata per totale falserebbe il ROAS verso l&rsquo;alto.</td></tr>
+          <tr><td class="voce">Lead totali</td><td>Salesforce &middot; Lead &middot; <code>Data_Compilazione_Questionario__c</code></td><td>Tutti i lead dell&rsquo;anno che passano il filtro Cessione. Stessa definizione del funnel IREC.</td></tr>
+          <tr><td class="voce">MQL<br>SQL<br>Trattative</td><td>Salesforce &middot; Opportunity &middot; <code>CloseDate</code></td><td>Le stesse tre voci del funnel IREC, parola per parola: cambia solo il filtro di prodotto che si aggiunge in fondo. Cos&igrave; se un domani si corregge la definizione di SQL, si corregge in un punto solo e vale per tutti i prodotti.</td></tr>
+          <tr><td class="voce">MQL &middot; opportunit&agrave; non ancora creata <span class="muted" style="font-weight:400">&#9679; resoconto</span></td><td>Foglio commerciale &middot; colonna <code>Opportunit&agrave;</code></td><td>Righe del resoconto in cui la colonna <b>Opportunit&agrave;</b> &egrave; <b>vuota</b> o dice <i>Non ancora creata</i>: il commerciale ha il contatto in mano ma non ha ancora aperto niente in Salesforce. <b>Non &egrave; l&rsquo;MQL di Salesforce</b> della riga sopra, e non deve coincidere.</td></tr>
+          <tr><td class="voce">SQL &middot; opportunit&agrave; creata <span class="muted" style="font-weight:400">&#9679; resoconto</span></td><td>Foglio commerciale &middot; colonna <code>Opportunit&agrave;</code></td><td>Righe del resoconto che hanno <b>un nome di opportunit&agrave;</b>: esiste un record in Salesforce, quindi la trattativa &egrave; stata qualificata e aperta.</td></tr>
+          <tr><td class="voce">Chiusi vinti <span class="muted" style="font-weight:400">&#9679; resoconto</span></td><td>Foglio commerciale &middot; colonna <code>ESITO</code></td><td>Righe con <b>ESITO = vinta</b>. L&rsquo;<b>ESITO</b> comanda: dove non concorda con <b>Stato attuale</b> vince ESITO, e le righe discordi vengono <b>dichiarate</b> nella tab Trattative invece di essere appianate in silenzio.</td></tr>
+          <tr><td class="voce">Venduto &middot; valore dei chiusi vinti <span class="muted" style="font-weight:400">&#9679; resoconto</span></td><td>Foglio commerciale &middot; <code>possibile importo contratto (minimo)</code></td><td>La somma degli importi delle sole righe vinte. &Egrave; un <b>minimo dichiarato</b>, non un fatturato: la colonna si chiama cos&igrave;. Le righe con <b>N.D.</b> contano come vinte ma portano <b>zero euro</b>, quindi il totale &egrave; un <b>pavimento</b>, non una cifra esatta.</td></tr>
+          <tr><td class="voce">di cui da LEAD<br><span class="muted" style="font-weight:400">di cui da IREC</span></td><td>Foglio commerciale &middot; blocco di appartenenza</td><td>Il foglio ha due blocchi: <b>Da LEAD</b> (arrivati dalla <b>pubblicit&agrave;</b>) e <b>Da IREC</b> (erano <b>gi&agrave; clienti</b>). Le due righe sommate fanno il <b>Venduto</b>. Servono a separare il fatturato che l&rsquo;ADV ha prodotto da quello che avremmo avuto comunque.</td></tr>
+          <tr><td class="voce">ROAS &middot; venduto da LEAD / spesa ADV</td><td>&mdash;</td><td>Solo il <b>venduto da LEAD</b> diviso la <b>spesa ADV</b> dello stesso mese, in percentuale come il MER di RF. Il <b>totale dell&rsquo;anno non &egrave; la somma dei dodici mesi</b> ma <b>venduto totale diviso spesa totale</b>: sommare percentuali non vuol dire niente. Un mese con spesa e <b>senza</b> vendite d&agrave; <b>0%</b>, che &egrave; un&rsquo;informazione; un mese <b>senza spesa</b> d&agrave; <b>&mdash;</b>, perch&eacute; dividere per zero no.</td></tr>
+          <tr><td class="voce">Business unit</td><td>&mdash; &middot; scelta a mano</td><td>Chi si prende la trattativa, <b>IREC o RF</b>, lo decidi tu riga per riga nella tab <b>Trattative</b>. &Egrave; una <b>decisione</b>, non un dato del foglio, e <b>resta sul browser di chi la prende</b>. Da l&igrave; alimenta le righe <b>di cui venduti per cessione</b> nelle dashboard IREC e RF. Quando la colonna <b>prodotti acquistati con cessioni</b> del foglio sar&agrave; compilata, quella diventer&agrave; la fonte giusta e questa colonna potr&agrave; proporre da sola.</td></tr>
+          <tr><td class="voce">di cui venduti per cessione <span class="muted" style="font-weight:400">(in IREC e RF)</span></td><td>Foglio commerciale &times; business unit</td><td>Le cessioni vinte che compaiono <b>dentro</b> le dashboard di prodotto: in IREC sotto <b>Chiusi Vinti TOT</b> e sotto <b>Venduto</b>, in RF sotto <b>Numero ordini</b> e <b>Totale Fatturato</b>. Sono <b>&ldquo;di cui&rdquo;</b>, non righe in pi&ugrave;: l&rsquo;opportunity esiste in Salesforce ed &egrave; gi&agrave; dentro quei totali. <b>Con un&rsquo;eccezione:</b> le righe <i>Non ancora creata</i> in Salesforce non esistono, quindi <b>non</b> sono nei totali e <b>non</b> vengono sommate &mdash; si contano a parte e la nota sotto la tabella le dichiara con l&rsquo;importo. Stesso trattamento per le vinte <b>senza business unit</b> e per quelle <b>senza data</b>.</td></tr>
+        </tbody>
+      </table></div>
     </div>
   </div>
 </div>
@@ -4953,18 +4990,57 @@ function renderCessFunnel(){
      e' 13/10, ma la nota dice firmata il 14/12). Per questo la riga lo dichiara nel nome e la
      nota sotto la tabella lo ripete: il totale dell'anno e' solido, la ripartizione sui mesi
      e' un'approssimazione, e vale la pena saperlo prima di leggerla. */
+  var _speso=(voci.filter(function(x){return x.adv;})[0]||{}).data||null;
   if(CESSR&&CESSR.righe){
-    var vn=new Array(12).fill(null), ve=new Array(12).fill(null), fuori=0;
+    /* MQL e SQL qui NON sono quelli di Salesforce: nel resoconto lo stadio si legge
+       dall'opportunita'. Se non e' stata creata il contatto e' fermo a MQL; se c'e', il
+       commerciale l'ha qualificato e aperto, quindi e' SQL. E' la regola di chi tiene il
+       foglio, e sul foglio e' l'unica leggibile: Salesforce di queste righe ne vede meno.
+       Le righe di Salesforce restano sopra, con la loro etichetta: sono due popolazioni
+       diverse e sovrapporle farebbe sparire la differenza invece di spiegarla. */
+    var nonCreata=function(r){var o=String(r.opp||"").trim(); return !o||/non\s+ancora\s+creata/i.test(o);};
+    var mq=new Array(12).fill(null), sq=new Array(12).fill(null);
+    var vn=new Array(12).fill(null), ve=new Array(12).fill(null);
+    var vL=new Array(12).fill(null), vI=new Array(12).fill(null);
+    var fuori=0, totL=0, senzaData=0;
     CESSR.righe.forEach(function(r){
-      if(r.esito!=="vinta")return;
       var i = r.data ? (+r.data.slice(5,7))-1 : -1;
-      if(!(i>=0&&i<12)){fuori++;return;}
+      var dentro = (i>=0&&i<12);
+      /* Senza data la riga non ha un mese in cui stare, quindi esce da MQL e da SQL. Se non
+         la si dichiara, MQL + SQL non fa il numero di righe del foglio e la differenza non
+         si spiega: si conta qui e si scrive sotto le due voci. */
+      if(dentro){ var st=nonCreata(r)?mq:sq; st[i]=(st[i]||0)+1; } else { senzaData++; }
+      if(r.esito!=="vinta")return;
+      if(!dentro){fuori++;return;}
       vn[i]=(vn[i]||0)+1;
-      if(r.importo!=null)ve[i]=(ve[i]||0)+r.importo;
+      if(r.importo!=null){
+        ve[i]=(ve[i]||0)+r.importo;
+        /* "Da LEAD" = arrivato dalla pubblicita'. "Da IREC" = cliente che avevamo gia': per
+           lui non abbiamo speso un euro di ADV, quindi al numeratore del ROAS non ci va. */
+        if(r.prov==="LEAD"){ vL[i]=(vL[i]||0)+r.importo; totL+=r.importo; }
+        else { vI[i]=(vI[i]||0)+r.importo; }
+      }
     });
+    voci.push({v:"MQL \u00b7 opportunit\u00e0 non ancora creata",data:mq,reso:true});
+    voci.push({v:"SQL \u00b7 opportunit\u00e0 creata",data:sq,reso:true});
+    if(senzaData)voci.push({v:"non collocabili \u00b7 riga senza data nel foglio",
+      data:new Array(12).fill(null),tot:senzaData,reso:true,sub:true});
     voci.push({v:"Chiusi vinti \u00b7 dal resoconto",data:vn,reso:true});
     voci.push({v:"Venduto \u00b7 valore dei chiusi vinti",data:ve,eur:true,reso:true});
-    if(fuori)voci.push({v:"di cui senza data in elenco",data:new Array(12).fill(null),tot:fuori,reso:true});
+    voci.push({v:"di cui da LEAD \u00b7 arrivati dall\u2019ADV",data:vL,eur:true,reso:true,sub:true});
+    voci.push({v:"di cui da IREC \u00b7 erano gi\u00e0 clienti",data:vI,eur:true,reso:true,sub:true});
+    if(fuori)voci.push({v:"di cui senza data in elenco",data:new Array(12).fill(null),tot:fuori,reso:true,sub:true});
+    /* ROAS col solo venduto da LEAD sopra la sola spesa ADV. Con tutte le vinte verrebbe un
+       numero piu' bello e senza significato: i clienti gia' nostri non li ha portati l'ADV. */
+    if(_speso){
+      var ro=new Array(12).fill(null), spT=0;
+      for(var q=0;q<12;q++){
+        var sp=_speso[q]; if(sp!=null)spT+=sp;
+        if(sp)ro[q]=(vL[q]||0)/sp*100;   // speso e non venduto = 0%, che e' un'informazione
+      }
+      voci.push({v:"ROAS \u00b7 venduto da LEAD / spesa ADV",data:ro,pct:true,noSum:true,
+                 tot:(spT?totL/spT*100:null)});
+    }
   }
   if(!voci.length){
     el.innerHTML='<tbody><tr><td class="muted" style="padding:16px">'+(CESS_ERR?("Nessun dato: "+esc(CESS_ERR)):"Carico…")+'</td></tr></tbody>';
@@ -4976,16 +5052,22 @@ function renderCessFunnel(){
   voci.forEach(function(v){
     /* Il totale di una riga in euro e' una somma, quello di una riga di conteggio pure: sono
        voci di un funnel cumulativo, non percentuali, quindi sommarle sui mesi ha senso. */
+    /* Una percentuale non si somma sui mesi: il ROAS dell'anno e' venduto totale diviso
+       spesa totale, non la somma dei dodici. Per questo porta gia' il suo tot e noSum. */
     var tot = (v.tot!=null) ? v.tot : null;
-    if(v.tot==null)(v.data||[]).forEach(function(x){ if(x!=null)tot=(tot||0)+x; });
-    h+='<tr'+(v.eur?' class="sep"':'')+'><td class="voce"'
-      +(v.eur?' style="font-weight:700"':'')+'>'+esc(v.v)
+    if(v.tot==null&&!v.noSum)(v.data||[]).forEach(function(x){ if(x!=null)tot=(tot||0)+x; });
+    var fmt=function(x){ return v.pct?pctf(x):(v.eur?eur(x):nf(x)); };
+    var sty=v.sub?'padding-left:30px;font-weight:400;font-style:italic;color:var(--muted)'
+            :(v.pct?'font-weight:700':(v.eur?'font-weight:700':''));
+    h+='<tr'+((v.eur&&!v.sub)||v.pct?' class="sep"':'')+'><td class="voce" style="'+sty+'">'
+      +(v.sub?'\u2022 ':'')+esc(v.v)
       +(v.reso?' <span class="muted" style="font-weight:400;font-size:11px">\u25cf resoconto</span>':'')+'</td>';
     for(var i=0;i<12;i++){
       var x=(v.data||[])[i];
-      h+='<td class="tnum">'+(x==null?'<span class="muted">&mdash;</span>':(v.eur?eur(x):nf(x)))+'</td>';
+      h+='<td class="tnum"'+(v.sub?' style="color:var(--muted)"':'')+'>'
+        +(x==null?'<span class="muted">&mdash;</span>':fmt(x))+'</td>';
     }
-    h+='<td class="tnum" style="font-weight:700">'+(tot==null?'<span class="muted">&mdash;</span>':(v.eur?eur(tot):nf(tot)))+'</td></tr>';
+    h+='<td class="tnum" style="font-weight:700">'+(tot==null?'<span class="muted">&mdash;</span>':fmt(tot))+'</td></tr>';
   });
   el.innerHTML=h+'</tbody>';
   /* Perche' la riga della spesa manca o e' bassa. Senza questo, un account che non si e'
@@ -5178,7 +5260,7 @@ function cessShowTab(tab){
   });
 }
 function showView(v){
-  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax","cessione-dash"];
+  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax","cessione-dash","cessione-tax"];
   if(views.indexOf(v)<0)v="irec-dash";
   currentView=v;
   views.forEach(function(id){var el=document.getElementById("view-"+id); if(el)el.style.display=(id===v)?"":"none";});
