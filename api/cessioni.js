@@ -109,7 +109,10 @@ export default async function handler(req, res){
   res.setHeader('Cache-Control','s-maxage=600, stale-while-revalidate=3600');
   if(req.method==='OPTIONS'){ res.status(204).end(); return; }
   if(!CSV_URL){
-    res.status(503).json({ error:'CESSIONI_CSV_URL non impostata: convertire "RESOCONTO CESSIONI LEAD" in Foglio Google, pubblicarne la scheda in CSV e mettere il link nelle variabili di ambiente.' });
+    /* Il messaggio dice cosa manca ADESSO, non la procedura dall'inizio: il primo testo
+       elencava anche la conversione del file, che era gia' stata fatta, e si leggeva come
+       "non hai fatto niente" quando mancava solo l'ultimo passaggio. */
+    res.status(503).json({ error:'CESSIONI_CSV_URL non e\' fra le variabili d\'ambiente di Vercel.', manca:'env' });
     return;
   }
   try{

@@ -1123,7 +1123,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         </div>
         <div class="card-b scroll"><table id="cessTable"></table></div>
         <div id="cessAdvErr" style="display:none;border-left:3px solid var(--warn);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px;margin:0 16px 12px;font-size:12px;line-height:1.55;color:var(--muted)"></div>
-        <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
+        <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px;max-width:980px;line-height:1.65">
           Le voci del funnel sono <b>le stesse del funnel IREC</b>, con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente. &middot;
           <b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle non vanno sommate. La cessione non &egrave; una terza business unit: si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra caso per caso, nella tab <b>Trattative</b>. Per questo, al contrario di Incassi Intelligenti, Cessione <b>non viene tolta</b> dal funnel IREC: toglierla cambierebbe numeri IREC gi&agrave; pubblicati per un prodotto che a IREC appartiene davvero, almeno in parte. &egrave; una lente sopra gli stessi lead, non un binario separato. &middot;
           Le ultime due righe, segnate <b>&#9679; resoconto</b>, <b>non vengono da Salesforce</b>: una cessione &egrave; chiusa quando &egrave; chiusa nel foglio di Massimo, e Salesforce su questo prodotto resta indietro. Il confronto fra le due fonti sta sotto. &middot;
@@ -1141,7 +1141,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         </div>
         <div class="card-b" id="cessTot" style="padding:0 16px 4px"></div>
         <div class="card-b scroll"><table id="cessTable2"></table></div>
-        <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
+        <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px;max-width:980px;line-height:1.65">
           Dal foglio <b>RESOCONTO CESSIONI LEAD</b>, che tiene Massimo Zaccaria: &egrave; l&rsquo;unico posto dove stanno i <b>chiusi vinti veri</b> e gli esiti trattativa per trattativa. I nomi non passano dal repo, che &egrave; pubblico: la pagina li legge dal foglio al momento. &middot;
           Comanda la colonna <b>ESITO</b>, non &ldquo;Stato attuale&rdquo;: lo dice il foglio stesso, dove ci sono righe ferme su &ldquo;Attesa riscontri&rdquo; o &ldquo;Rimandata 2027&rdquo; il cui esito &egrave; gi&agrave; scritto. Dove i due non vanno d&rsquo;accordo la riga lo segnala, invece che scegliere in silenzio. &middot;
           <b>Business unit</b> la scegli tu, riga per riga: resta su questo browser, perch&eacute; &egrave; una decisione tua e non un dato del foglio. Quando la colonna <b>prodotti acquistati con cessioni</b> sar&agrave; compilata, quella diventer&agrave; la fonte giusta e questa colonna potr&agrave; proporre da sola. &middot;
@@ -1163,7 +1163,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         <div class="card-h"><h2>Su quali campagne si &egrave; speso</h2><span class="hint">nome campagna &middot; Meta e Google, IREC e RF</span></div>
         <div class="card-b scroll"><table id="cessAdvCamp"></table></div>
       </div>
-      <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 18px">
+      <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 18px;max-width:980px;line-height:1.65">
         Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) o in uno dei quattro parametri utm del link (<code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>). Basta che la trovi in <b>uno solo</b> dei cinque campi. Si cerca la <b>radice</b> e non un elenco di grafie, cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una. &middot;
         Il prezzo di questa larghezza &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>. Per questo ci sono queste due tabelle: se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede qui</b>, invece di gonfiare un totale in silenzio. Si stringe allora, sapendo che cosa si sta escludendo.
       </p>
@@ -4830,8 +4830,15 @@ try{CESS_BU=JSON.parse(localStorage.getItem("cessione_bu")||"{}")||{};}catch(e){
 function cessSalvaBu(){try{localStorage.setItem("cessione_bu",JSON.stringify(CESS_BU));}catch(e){}}
 function cessChiave(r){return (String(r.cliente||r.opp||"").trim().toLowerCase())+"|"+(r.data||r.dataTesto||"");}
 
+/* Un riquadro e non testo nudo: a tutta larghezza, in rosso e senza contorno, un errore si
+   legge come una pagina rotta invece che come una riga di stato. */
 function cessStato(t,err){var el=document.getElementById("cessStato"); if(!el)return;
-  el.textContent=t||""; el.style.color=err?"var(--bad)":"var(--muted)";}
+  if(!t){el.style.display="none"; el.innerHTML=""; return;}
+  el.style.display="";
+  el.innerHTML=esc(t);
+  el.style.cssText="font-size:13px;margin:0 0 16px;"+(err
+    ? "border:1px solid var(--border);border-left:3px solid var(--warn);border-radius:0 10px 10px 0;background:var(--surface-2);padding:10px 14px;color:var(--muted);font-weight:560"
+    : "color:var(--muted);font-weight:560;padding:0 2px");}
 function cessStatoScrivi(){
   var p=[];
   if(CESS_ERR)p.push("Funnel non disponibile: "+CESS_ERR);
@@ -4912,6 +4919,12 @@ function renderCessFunnel(){
      potuto leggere si confonde con un account su cui non si e' speso. */
   var av=document.getElementById("cessAdvErr");
   if(av){
+    /* Senza resoconto il funnel perde le ultime due righe. Senza dirlo, si legge "nessuna
+       cessione venduta", che e' il contrario di "non lo sappiamo ancora". */
+    if(CESSR_ERR){
+      av.innerHTML='<b>Chiusi vinti</b> e <b>Venduto</b> non compaiono: arrivano dal resoconto, che non \u00e8 ancora collegato. Come collegarlo sta nella tab <b>Trattative</b>.';
+      av.style.display=""; return;
+    }
     var e=(CESS&&CESS.advErr)||null;
     if(!e&&CESS&&!CESS.voci.some(function(v){return v.adv;})){
       av.innerHTML='<b>Budget ADV speso</b>: nessun account pubblicitario configurato, oppure nessuna campagna con &laquo;cession&raquo; nel nome. La riga non compare.';
@@ -4944,8 +4957,24 @@ function renderCessTrattative(){
   var el=document.getElementById("cessTable2"), box=document.getElementById("cessTot"), cap=document.getElementById("cessCap");
   if(!el)return;
   if(!CESSR||!CESSR.righe||!CESSR.righe.length){
-    el.innerHTML='<tbody><tr><td class="muted" style="padding:16px">'+(CESSR_ERR?("Nessun dato: "+esc(CESSR_ERR)):"Carico…")+'</td></tr></tbody>';
-    if(box)box.innerHTML=""; if(cap)cap.textContent="";
+    /* Lo stato vuoto deve dire che fare, non solo che manca qualcosa. Finora era il testo
+       dell'errore dentro una cella di tabella: in una scheda larga e senza righe si leggeva
+       come una pagina rotta, e non diceva quale passaggio mancasse davvero. */
+    el.innerHTML="";
+    if(cap)cap.textContent="";
+    if(box){
+      box.innerHTML = CESSR_ERR
+        ? '<div style="border:1px solid var(--border);border-left:3px solid var(--warn);border-radius:0 10px 10px 0;background:var(--surface-2);padding:14px 16px;margin:10px 0 14px">'
+          + '<div style="font-size:14px;font-weight:680;color:var(--ink);margin-bottom:6px">Il resoconto non &egrave; ancora collegato</div>'
+          + '<div style="font-size:13px;color:var(--muted);line-height:1.65;max-width:780px">'
+          + esc(CESSR_ERR)
+          + '<br><br>Il foglio <b>&egrave; gi&agrave; stato convertito</b> in Foglio Google: manca solo l\u2019ultimo passaggio, in due mosse.'
+          + '<ol style="margin:8px 0 0;padding-left:20px">'
+          + '<li style="margin-bottom:5px">Nel foglio: <b>File &rsaquo; Condividi &rsaquo; Pubblica sul web</b>, scheda <b>Foglio1</b>, formato <b>.csv</b>, poi <b>Pubblica</b>.</li>'
+          + '<li>Su Vercel: incollare il link ottenuto come variabile d\u2019ambiente <code>CESSIONI_CSV_URL</code>, poi <b>Redeploy</b>.</li>'
+          + '</ol></div></div>'
+        : '<div class="muted" style="padding:18px 0;font-size:13px">Carico il resoconto\u2026</div>';
+    }
     return;
   }
   var righe=CESSR.righe, tot=CESSR.tot||{};
