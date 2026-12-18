@@ -3,7 +3,7 @@
 // e restituisce il JSON che alimenta la dashboard IREC. Nessuna credenziale
 // nel client: tutto server-side, con le env var impostate su Vercel.
 import crypto from 'crypto';
-import { getAdSpend, getAdPrevisione, getAdSpendIncassi } from '../lib/adspend.js';
+import { getAdSpend, getAdPrevisione, getAdSpendIncassi, getAdSpendCessione } from '../lib/adspend.js';
 
 const LOGIN_URL  = process.env.SF_LOGIN_URL || 'https://login.salesforce.com';
 const CLIENT_ID  = process.env.SF_CLIENT_ID;
@@ -175,7 +175,15 @@ const CE_W = '(' + II_CAMPI.map(c => CE_PAT.map(p => `${c} LIKE '${p}'`).join(' 
    stessi identici criteri (si riusa VW[i].extra): lead, MQL, SQL, Trattative, Chiusi vinti.
    Sono quelle che ha chiesto Ileana, e sono le stesse con cui si leggono gli altri prodotti:
    un funnel che conta in modo suo non si puo' confrontare con niente. */
-const CE_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:6, v:'Trattative' },{ i:7, v:'Chiusi vinti' }];
+/* Quattro voci, non cinque: i CHIUSI VINTI NON ESCONO DA QUI. Salesforce, su questo prodotto,
+   non e' la fonte: una cessione risulta chiusa quando Massimo la segna chiusa nel resoconto, e
+   Salesforce resta indietro o non viene aggiornato affatto. Lo ha detto Ileana il 18/12/2026:
+   "i chiusi vinti sono solo quelli che vedi nel file resoconto".
+   Il conteggio di Salesforce si restituisce lo stesso, ma come vintiSf e non come voce del
+   funnel: serve a misurare quanto le due fonti divergono, che e' un'informazione, mentre
+   messo in tabella accanto alle altre si leggerebbe come il numero buono. */
+const CE_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:6, v:'Trattative' }];
+const CE_VINTI_SF = 7;
 /* Niente regola sul prodotto venduto, al contrario di Incassi: li' esisteva un elenco di
    Id accertato, qui no. Quando la colonna "prodotti acquistati con cessioni" del resoconto
    sara' compilata, quella diventera' la fonte giusta per riconoscerli, e andra' aggiunta
@@ -512,10 +520,23 @@ export default async function handler(req, res){
       for(const v of CE_VOCI){
         const recs = await soql(ctx, ceGrp(v.i));
         voci.push({ v:v.v, data: buildMonthly(recs,'t',curM) });
-        /* Il venduto sta attaccato alla voce da cui nasce. eur:true o il client scriverebbe
-           3576 come un conteggio di contratti invece che come euro. */
-        if(VW[v.i].won) voci.push({ v:'Venduto \u00b7 valore dei chiusi vinti', data: buildMonthly(recs,'a',curM), eur:true });
       }
+      /* Il chiuso vinto secondo Salesforce: fuori dal funnel, serve solo al confronto con il
+         resoconto. Se non si legge resta null e la pagina non scrive niente, invece di
+         scrivere zero: "zero vinti in Salesforce" e "non lo sappiamo" sono due cose diverse. */
+      let vintiSf = null;
+      try{
+        const recs = await soql(ctx, ceGrp(CE_VINTI_SF));
+        vintiSf = { n: buildMonthly(recs,'t',curM), eur: buildMonthly(recs,'a',curM) };
+      }catch(_e){ vintiSf = null; }
+
+      /* La spesa pubblicitaria sulle campagne con "cession" nel nome, nei quattro account
+         (Meta e Google, IREC e RF). Va in TESTA al funnel e non in fondo: e' quello che entra,
+         i lead sono quello che ne esce; messa sotto si leggerebbe come un risultato. */
+      let adv = { speso:null, campagne:[], errors:{} };
+      try{ adv = await getAdSpendCessione(YEAR); }
+      catch(_e){ adv = { speso:null, campagne:[], errors:{ tutti:String(_e && _e.message || _e) } }; }
+      if(adv.speso) voci.unshift({ v:'Budget ADV speso', data:adv.speso, eur:true, adv:true });
       /* Sorgenti e campagne intercettate: non sono un di piu', sono il controllo del filtro.
          Se una di queste righe e' una concessionaria, il filtro sta prendendo troppo e si vede
          qui, invece che dentro un totale. Se falliscono, la pagina resta: si perde il controllo
@@ -539,7 +560,8 @@ export default async function handler(req, res){
           .filter(r=>r.t>0).sort((a,b)=>b.t-a.t);
       }catch(_e){ campagne=[]; }
 
-      res.status(200).json({ year:YEAR, curMonth:curM, voci, fonti, campagne });
+      res.status(200).json({ year:YEAR, curMonth:curM, voci, vintiSf, fonti, campagne,
+        advCampagne: adv.campagne, advErr: Object.keys(adv.errors).length ? adv.errors : null });
       return;
     }
 

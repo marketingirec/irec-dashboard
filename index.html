@@ -1122,10 +1122,13 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
           <span class="hint">Lead per data questionario &middot; MQL e seguenti per CloseDate</span>
         </div>
         <div class="card-b scroll"><table id="cessTable"></table></div>
+        <div id="cessAdvErr" style="display:none;border-left:3px solid var(--warn);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px;margin:0 16px 12px;font-size:12px;line-height:1.55;color:var(--muted)"></div>
         <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px">
-          Le cinque voci sono <b>le stesse del funnel IREC</b>, con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente. &middot;
+          Le voci del funnel sono <b>le stesse del funnel IREC</b>, con gli stessi identici criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente. &middot;
           <b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle non vanno sommate. La cessione non &egrave; una terza business unit: si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra caso per caso, nella tab <b>Trattative</b>. Per questo, al contrario di Incassi Intelligenti, Cessione <b>non viene tolta</b> dal funnel IREC: toglierla cambierebbe numeri IREC gi&agrave; pubblicati per un prodotto che a IREC appartiene davvero, almeno in parte. &egrave; una lente sopra gli stessi lead, non un binario separato. &middot;
-          I <b>Chiusi vinti</b> di questa tabella sono quelli di <b>Salesforce</b>, che non sono gli stessi del resoconto commerciale: il confronto fra i due sta nella tab Trattative, ed &egrave; proprio quello il numero da guardare.
+          Le ultime due righe, segnate <b>&#9679; resoconto</b>, <b>non vengono da Salesforce</b>: una cessione &egrave; chiusa quando &egrave; chiusa nel foglio di Massimo, e Salesforce su questo prodotto resta indietro. Il confronto fra le due fonti sta sotto. &middot;
+          <b>Budget ADV speso</b>, in testa, &egrave; la spesa delle campagne che hanno <b>cession</b> nel nome, cercata in <b>tutti e quattro</b> gli account (Meta e Google, IREC e RF): la cessione si vende da tutte e due le parti, e guardare solo IREC vorrebbe dire dichiarare zero su met&agrave; dei canali. Quali campagne ci sono dentro si vede nella tab <b>Che cosa prende il filtro</b>. &middot;
+          Il <b>mese</b> delle due righe del resoconto &egrave; quello della colonna <b>Data</b> del foglio, che <b>non &egrave; la data di chiusura</b>: il foglio non ce l&rsquo;ha. Su tre vinte su quattro coincide, sulla quarta no (SYSTEM &egrave; in elenco al 13/10 ma la nota dice firmata il 14/12). Il <b>totale dell&rsquo;anno &egrave; solido</b>, la ripartizione sui mesi &egrave; un&rsquo;approssimazione. Se serve esatta, basta una colonna <b>data di chiusura</b> nel foglio.
         </p>
       </div>
     </div>
@@ -1152,9 +1155,13 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         <div class="card-h"><h2>Da quali sorgenti arrivano</h2><span class="hint">LeadSource dichiarata in Salesforce</span></div>
         <div class="card-b scroll"><table id="cessFonti"></table></div>
       </div>
-      <div class="card">
-        <div class="card-h"><h2>Dentro quali campagne &egrave; scritta la parola</h2><span class="hint">utm_campaign</span></div>
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-h"><h2>Dentro quali campagne &egrave; scritta la parola</h2><span class="hint">utm_campaign dei lead</span></div>
         <div class="card-b scroll"><table id="cessCamp"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Su quali campagne si &egrave; speso</h2><span class="hint">nome campagna &middot; Meta e Google, IREC e RF</span></div>
+        <div class="card-b scroll"><table id="cessAdvCamp"></table></div>
       </div>
       <p class="hint" style="color:var(--muted);font-size:12px;margin:10px 2px 18px">
         Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) o in uno dei quattro parametri utm del link (<code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>). Basta che la trovi in <b>uno solo</b> dei cinque campi. Si cerca la <b>radice</b> e non un elenco di grafie, cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una. &middot;
@@ -4847,14 +4854,38 @@ function caricaCessione(){
     fetch("api/cessioni",{headers:{Accept:"application/json"}})
       .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
         if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
-      .then(function(j){CESSR=j; CESSR_ERR=""; CESSR_INCORSO=false; renderCessTrattative(); cessStatoScrivi();})
+      .then(function(j){CESSR=j; CESSR_ERR=""; CESSR_INCORSO=false;
+        /* anche il funnel: le sue ultime due righe vengono da qui */
+        renderCessTrattative(); renderCessFunnel(); cessStatoScrivi();})
       .catch(function(e){CESSR=null; CESSR_ERR=String((e&&e.message)||e); CESSR_INCORSO=false;
-        renderCessTrattative(); cessStatoScrivi();});
+        renderCessTrattative(); renderCessFunnel(); cessStatoScrivi();});
   }
 }
 function renderCessFunnel(){
   var el=document.getElementById("cessTable"); if(!el)return;
-  var voci=((CESS&&CESS.voci)||[]);
+  var voci=((CESS&&CESS.voci)||[]).slice();
+  /* Le ultime due righe del funnel NON vengono da Salesforce: una cessione e' chiusa quando
+     e' chiusa nel resoconto. Si attaccano qui in fondo al funnel, dove il lettore le cerca,
+     invece che solo nella tab Trattative: un funnel che si ferma alle trattative lascia la
+     domanda piu' importante senza risposta.
+     Il mese e' quello della colonna Data del foglio, che NON e' la data di chiusura - il
+     foglio non ce l'ha. Su tre vinte su quattro coincide, sulla quarta no (SYSTEM: in elenco
+     e' 13/10, ma la nota dice firmata il 14/12). Per questo la riga lo dichiara nel nome e la
+     nota sotto la tabella lo ripete: il totale dell'anno e' solido, la ripartizione sui mesi
+     e' un'approssimazione, e vale la pena saperlo prima di leggerla. */
+  if(CESSR&&CESSR.righe){
+    var vn=new Array(12).fill(null), ve=new Array(12).fill(null), fuori=0;
+    CESSR.righe.forEach(function(r){
+      if(r.esito!=="vinta")return;
+      var i = r.data ? (+r.data.slice(5,7))-1 : -1;
+      if(!(i>=0&&i<12)){fuori++;return;}
+      vn[i]=(vn[i]||0)+1;
+      if(r.importo!=null)ve[i]=(ve[i]||0)+r.importo;
+    });
+    voci.push({v:"Chiusi vinti \u00b7 dal resoconto",data:vn,reso:true});
+    voci.push({v:"Venduto \u00b7 valore dei chiusi vinti",data:ve,eur:true,reso:true});
+    if(fuori)voci.push({v:"di cui senza data in elenco",data:new Array(12).fill(null),tot:fuori,reso:true});
+  }
   if(!voci.length){
     el.innerHTML='<tbody><tr><td class="muted" style="padding:16px">'+(CESS_ERR?("Nessun dato: "+esc(CESS_ERR)):"Carico…")+'</td></tr></tbody>';
     return;
@@ -4865,9 +4896,11 @@ function renderCessFunnel(){
   voci.forEach(function(v){
     /* Il totale di una riga in euro e' una somma, quello di una riga di conteggio pure: sono
        voci di un funnel cumulativo, non percentuali, quindi sommarle sui mesi ha senso. */
-    var tot=null;
-    (v.data||[]).forEach(function(x){ if(x!=null)tot=(tot||0)+x; });
-    h+='<tr'+(v.eur?' class="sep"':'')+'><td class="voce"'+(v.eur?' style="font-weight:700"':'')+'>'+esc(v.v)+'</td>';
+    var tot = (v.tot!=null) ? v.tot : null;
+    if(v.tot==null)(v.data||[]).forEach(function(x){ if(x!=null)tot=(tot||0)+x; });
+    h+='<tr'+(v.eur?' class="sep"':'')+'><td class="voce"'
+      +(v.eur?' style="font-weight:700"':'')+'>'+esc(v.v)
+      +(v.reso?' <span class="muted" style="font-weight:400;font-size:11px">\u25cf resoconto</span>':'')+'</td>';
     for(var i=0;i<12;i++){
       var x=(v.data||[])[i];
       h+='<td class="tnum">'+(x==null?'<span class="muted">&mdash;</span>':(v.eur?eur(x):nf(x)))+'</td>';
@@ -4875,6 +4908,37 @@ function renderCessFunnel(){
     h+='<td class="tnum" style="font-weight:700">'+(tot==null?'<span class="muted">&mdash;</span>':(v.eur?eur(tot):nf(tot)))+'</td></tr>';
   });
   el.innerHTML=h+'</tbody>';
+  /* Perche' la riga della spesa manca o e' bassa. Senza questo, un account che non si e'
+     potuto leggere si confonde con un account su cui non si e' speso. */
+  var av=document.getElementById("cessAdvErr");
+  if(av){
+    var e=(CESS&&CESS.advErr)||null;
+    if(!e&&CESS&&!CESS.voci.some(function(v){return v.adv;})){
+      av.innerHTML='<b>Budget ADV speso</b>: nessun account pubblicitario configurato, oppure nessuna campagna con &laquo;cession&raquo; nel nome. La riga non compare.';
+      av.style.display="";
+    }else if(e){
+      var p=Object.keys(e).map(function(k){return '<b>'+esc(k)+'</b>: '+esc(e[k]);});
+      av.innerHTML='Spesa non letta su '+p.join(' &middot; ')+'. La riga <b>Budget ADV speso</b> conta solo gli account rimasti, quindi \u00e8 pi\u00f9 bassa del vero.';
+      av.style.display="";
+    }else av.style.display="none";
+  }
+  var ac=document.getElementById("cessAdvCamp");
+  if(ac){
+    var cc=(CESS&&CESS.advCampagne)||[];
+    if(!cc.length){ac.innerHTML="";}
+    else{
+      var hc='<thead><tr><th class="voce">Campagna</th><th>Account</th><th>Speso</th></tr></thead><tbody>';
+      cc.map(function(c){
+        var t=0;(c.mesi||[]).forEach(function(x){t+=(x||0);});
+        return {nome:c.nome,fonte:c.fonte,t:t};
+      }).sort(function(a,b){return b.t-a.t;}).forEach(function(c){
+        hc+='<tr><td class="voce" style="max-width:460px;white-space:normal;word-break:break-word;font-size:12px">'+esc(c.nome)+'</td>'
+          +'<td class="muted" style="font-size:12px">'+esc(c.fonte)+'</td>'
+          +'<td class="tnum">'+eur(c.t)+'</td></tr>';
+      });
+      ac.innerHTML=hc+'</tbody>';
+    }
+  }
 }
 function renderCessTrattative(){
   var el=document.getElementById("cessTable2"), box=document.getElementById("cessTot"), cap=document.getElementById("cessCap");
