@@ -1147,7 +1147,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         <p class="hint" style="color:var(--muted);font-size:12px;margin:0;padding:0 16px 16px;max-width:980px;line-height:1.65">
           Dal foglio <b>RESOCONTO CESSIONI LEAD</b>, che tiene Massimo Zaccaria: &egrave; l&rsquo;unico posto dove stanno i <b>chiusi vinti veri</b> e gli esiti trattativa per trattativa. I nomi non passano dal repo, che &egrave; pubblico: la pagina li legge dal foglio al momento. &middot;
           Comanda la colonna <b>ESITO</b>, non &ldquo;Stato attuale&rdquo;: lo dice il foglio stesso, dove ci sono righe ferme su &ldquo;Attesa riscontri&rdquo; o &ldquo;Rimandata 2027&rdquo; il cui esito &egrave; gi&agrave; scritto. Dove i due non vanno d&rsquo;accordo la riga lo segnala, invece che scegliere in silenzio. &middot;
-          <b>Business unit</b> la scegli tu, riga per riga: resta su questo browser, perch&eacute; &egrave; una decisione tua e non un dato del foglio. Quando la colonna <b>prodotti acquistati con cessioni</b> sar&agrave; compilata, quella diventer&agrave; la fonte giusta e questa colonna potr&agrave; proporre da sola. &middot;
+          <b>Business unit</b> la scegli tu, riga per riga, guardando la colonna <b>Prodotti</b>: &egrave; una decisione tua e non un dato del foglio, ed &egrave; <b>condivisa</b>, la vede chiunque apra la dashboard. &middot;
           Un importo <b>N.D.</b> resta vuoto e non entra nei totali: un importo che non si conosce non &egrave; un importo di zero euro.
         </p>
       </div>
@@ -1237,7 +1237,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
           <tr><td class="voce">Venduto &middot; valore dei chiusi vinti <span class="muted" style="font-weight:400">&#9679; resoconto</span></td><td>Foglio commerciale &middot; <code>possibile importo contratto (minimo)</code></td><td>La somma degli importi delle sole righe vinte. &Egrave; un <b>minimo dichiarato</b>, non un fatturato: la colonna si chiama cos&igrave;. Le righe con <b>N.D.</b> contano come vinte ma portano <b>zero euro</b>, quindi il totale &egrave; un <b>pavimento</b>, non una cifra esatta.</td></tr>
           <tr><td class="voce">di cui da LEAD<br><span class="muted" style="font-weight:400">di cui da IREC</span></td><td>Foglio commerciale &middot; blocco di appartenenza</td><td>Il foglio ha due blocchi: <b>Da LEAD</b> (arrivati dalla <b>pubblicit&agrave;</b>) e <b>Da IREC</b> (erano <b>gi&agrave; clienti</b>). Le due righe sommate fanno il <b>Venduto</b>. Servono a separare il fatturato che l&rsquo;ADV ha prodotto da quello che avremmo avuto comunque.</td></tr>
           <tr><td class="voce">ROAS &middot; venduto da LEAD / spesa ADV</td><td>&mdash;</td><td>Solo il <b>venduto da LEAD</b> diviso la <b>spesa ADV</b> dello stesso mese, in percentuale come il MER di RF. Il <b>totale dell&rsquo;anno non &egrave; la somma dei dodici mesi</b> ma <b>venduto totale diviso spesa totale</b>: sommare percentuali non vuol dire niente. Un mese con spesa e <b>senza</b> vendite d&agrave; <b>0%</b>, che &egrave; un&rsquo;informazione; un mese <b>senza spesa</b> d&agrave; <b>&mdash;</b>, perch&eacute; dividere per zero no.</td></tr>
-          <tr><td class="voce">Business unit</td><td>&mdash; &middot; scelta a mano</td><td>Chi si prende la trattativa, <b>IREC o RF</b>, lo decidi tu riga per riga nella tab <b>Trattative</b>. &Egrave; una <b>decisione</b>, non un dato del foglio, e <b>resta sul browser di chi la prende</b>. Da l&igrave; alimenta le righe <b>di cui venduti per cessione</b> nelle dashboard IREC e RF. Quando la colonna <b>prodotti acquistati con cessioni</b> del foglio sar&agrave; compilata, quella diventer&agrave; la fonte giusta e questa colonna potr&agrave; proporre da sola.</td></tr>
+          <tr><td class="voce">Business unit</td><td>&mdash; &middot; scelta a mano</td><td>Chi si prende la trattativa, <b>IREC o RF</b>, lo decidi tu riga per riga nella tab <b>Trattative</b>. &Egrave; una <b>decisione</b>, non un dato del foglio, ed &egrave; <b>condivisa</b>: la vede chiunque apra la dashboard. Da l&igrave; alimenta le righe <b>di cui venduti per cessione</b> nelle dashboard IREC e RF. Per decidere c&rsquo;&egrave; accanto la colonna <b>Prodotti</b>, che viene da <b>prodotti acquistati con cessioni</b> del foglio.</td></tr>
           <tr><td class="voce">di cui venduti per cessione <span class="muted" style="font-weight:400">(in IREC e RF)</span></td><td>Foglio commerciale &times; business unit</td><td>Le cessioni vinte che compaiono <b>dentro</b> le dashboard di prodotto: in IREC sotto <b>Chiusi Vinti TOT</b> e sotto <b>Venduto</b>, in RF sotto <b>Numero ordini</b> e <b>Totale Fatturato</b>. Sono <b>&ldquo;di cui&rdquo;</b>, non righe in pi&ugrave;: l&rsquo;opportunity esiste in Salesforce ed &egrave; gi&agrave; dentro quei totali. <b>Con un&rsquo;eccezione:</b> le righe <i>Non ancora creata</i> in Salesforce non esistono, quindi <b>non</b> sono nei totali e <b>non</b> vengono sommate &mdash; si contano a parte e la nota sotto la tabella le dichiara con l&rsquo;importo. Stesso trattamento per le vinte <b>senza business unit</b> e per quelle <b>senza data</b>.</td></tr>
         </tbody>
       </table></div>
@@ -4919,13 +4919,52 @@ var CESS=null, CESS_ERR="", CESS_INCORSO=false;      // funnel Salesforce
 var CESSR=null, CESSR_ERR="", CESSR_INCORSO=false;   // resoconto commerciale
 var cessTab="funnel";
 /* L'imputazione a IREC o a RF e' una decisione della manager presa caso per caso, non un dato
-   del foglio: sta su questo browser, come il budget di Incassi e i paganti al 31esimo giorno.
+   del foglio: sta su /api/cessioni-bu, uguale per tutti quelli che aprono la dashboard.
    La chiave e' cliente + data perche' il nome dell'opportunita' nel foglio viene riscritto
    spesso, mentre quei due restano fermi; se cambiano, l'imputazione di quella riga torna
-   vuota, e vuota si vede. Meglio che attaccata alla riga sbagliata. */
-var CESS_BU={};
-try{CESS_BU=JSON.parse(localStorage.getItem("cessione_bu")||"{}")||{};}catch(e){CESS_BU={};}
-function cessSalvaBu(){try{localStorage.setItem("cessione_bu",JSON.stringify(CESS_BU));}catch(e){}}
+   vuota, e vuota si vede. Meglio che attaccata alla riga sbagliata.
+   Finche' le scelte non sono arrivate le tendine restano bloccate: un "—" cliccabile
+   direbbe "non assegnata" di una riga che magari lo e'. */
+var CESS_BU={}, CESSBU_OK=false, CESSBU_ERR="", CESSBU_INCORSO=false, CESSBU_SALVA=0, CESSBU_GIRO=0;
+function cessBuChiama(corpo){
+  var o=corpo?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)}
+             :{headers:{Accept:"application/json"}};
+  return fetch("api/cessioni-bu",o).then(function(r){return r.json().catch(function(){return null;}).then(function(j){
+    if(!r.ok||!j||j.error||!j.bu)throw new Error((j&&j.error)||("HTTP "+r.status)); return j.bu;});});
+}
+function cessBuRidisegna(){renderCessTrattative(); cessStatoScrivi(); cessRinfrescaBu();}
+/* Le scelte fatte quando stavano nel browser si portano di la' una volta sola, senza
+   sovrascrivere quelle gia' condivise. La copia locale si toglie solo se e' andata a buon fine. */
+function cessBuMigra(bu){
+  var v={}; try{v=JSON.parse(localStorage.getItem("cessione_bu")||"{}")||{};}catch(e){}
+  return Object.keys(v).reduce(function(p,k){
+    return p.then(function(b){return (b[k]||!v[k])?b:cessBuChiama({k:k,bu:v[k],soloSeVuota:true});});
+  },Promise.resolve(bu)).then(function(b){try{localStorage.removeItem("cessione_bu");}catch(e){} return b;});
+}
+/* Si rilegge ogni volta che si apre una vista che le usa, per vedere le scelte degli altri. */
+function caricaCessBu(){
+  if(CESSBU_INCORSO||CESSBU_SALVA)return;
+  CESSBU_INCORSO=true; var giro=CESSBU_GIRO;
+  cessBuChiama().then(cessBuMigra)
+    .then(function(b){CESSBU_INCORSO=false;
+      if(giro!==CESSBU_GIRO)return;      // nel frattempo si e' salvata una scelta: questa lettura e' vecchia
+      CESS_BU=b; CESSBU_OK=true; CESSBU_ERR=""; cessBuRidisegna();})
+    .catch(function(e){CESSBU_INCORSO=false; CESSBU_ERR="Scelte IREC/RF non lette: "+String((e&&e.message)||e); cessBuRidisegna();});
+}
+/* La scelta si vede subito; se il salvataggio non riesce torna quella di prima e lo si dice. */
+function cessSalvaBu(k,v,sel){
+  var prima=CESS_BU[k]||"";
+  if(v)CESS_BU[k]=v; else delete CESS_BU[k];
+  CESSBU_SALVA++; CESSBU_GIRO++; sel.disabled=true; sel.setAttribute("data-bu",v);
+  renderCessBu(); cessRinfrescaBu();
+  cessBuChiama({k:k,bu:v}).then(function(b){
+    CESSBU_SALVA--; CESSBU_ERR="";
+    if(!CESSBU_SALVA)CESS_BU=b;          // con altri salvataggi in volo questa mappa e' gia' vecchia
+  }).catch(function(e){
+    CESSBU_SALVA--; if(prima)CESS_BU[k]=prima; else delete CESS_BU[k];
+    CESSBU_ERR="Scelta IREC/RF non salvata: "+String((e&&e.message)||e);
+  }).then(function(){ if(CESSBU_SALVA){sel.disabled=false; cessStatoScrivi();} else cessBuRidisegna(); });
+}
 
 /* ---------- "di cui venduti per cessione" dentro IREC e RF ----------
    I vinti per cessione arrivano dal resoconto commerciale, non da Salesforce, e l'imputazione
@@ -4990,10 +5029,12 @@ function cessStatoScrivi(){
   var p=[];
   if(CESS_ERR)p.push("Funnel non disponibile: "+CESS_ERR);
   if(CESSR_ERR)p.push("Resoconto non disponibile: "+CESSR_ERR);
+  if(CESSBU_ERR)p.push(CESSBU_ERR);
   if(!p.length&&CESSR&&CESSR.letto)p.push("Resoconto letto il "+CESSR.letto.split("-").reverse().join("/"));
-  cessStato(p.join("  ·  "), !!(CESS_ERR||CESSR_ERR));
+  cessStato(p.join("  ·  "), !!(CESS_ERR||CESSR_ERR||CESSBU_ERR));
 }
 function caricaCessione(){
+  caricaCessBu();
   if(!(CESS||CESS_INCORSO)){
     CESS_INCORSO=true;
     fetch("api/dashboard?view=cessione",{headers:{Accept:"application/json"}})
@@ -5197,7 +5238,7 @@ function renderCessTrattative(){
     if(d)return d;
     return String(b.data||"").localeCompare(String(a.data||""));
   });
-  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th>Business unit</th><th>Note</th></tr></thead><tbody>';
+  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th style="text-align:left">Prodotti</th><th>Business unit</th><th>Note</th></tr></thead><tbody>';
   lista.forEach(function(r){
     var k=cessChiave(r), bu=CESS_BU[k]||"";
     var cl=r.esito==="vinta"?"cess-vinta":(r.esito==="pending"?"cess-pending":"cess-persa");
@@ -5208,7 +5249,8 @@ function renderCessTrattative(){
       +'<td class="tnum" style="font-size:12px">'+(r.data?esc(r.data.split("-").reverse().join("/")):'<span class="muted">senza data</span>')+'</td>'
       +'<td class="'+cl+'">'+esc(et)+(r.discorde?' <span class="muted" style="font-weight:400;font-size:11px" title="Stato attuale nel foglio: '+esc(r.stato)+'">(stato: '+esc(r.stato)+')</span>':'')+'</td>'
       +'<td class="tnum">'+(r.importo==null?'<span class="muted">N.D.</span>':eur(r.importo))+'</td>'
-      +'<td><select class="cess-bu" data-bu="'+esc(bu)+'" data-k="'+esc(k)+'">'
+      +'<td style="font-size:12px;min-width:150px;max-width:220px;white-space:normal;text-align:left">'+(r.prodotti?esc(r.prodotti):'<span class="muted">—</span>')+'</td>'
+      +'<td><select class="cess-bu"'+(CESSBU_OK?'':' disabled title="Scelte non ancora caricate"')+' data-bu="'+esc(bu)+'" data-k="'+esc(k)+'">'
         +'<option value=""'+(bu===""?" selected":"")+'>—</option>'
         +'<option value="IREC"'+(bu==="IREC"?" selected":"")+'>IREC</option>'
         +'<option value="RF"'+(bu==="RF"?" selected":"")+'>RF</option>'
@@ -5219,10 +5261,7 @@ function renderCessTrattative(){
   el.innerHTML=h+'</tbody>';
   el.querySelectorAll("select.cess-bu").forEach(function(sel){
     sel.addEventListener("change",function(){
-      var k=sel.getAttribute("data-k");
-      if(sel.value)CESS_BU[k]=sel.value; else delete CESS_BU[k];
-      sel.setAttribute("data-bu",sel.value);
-      cessSalvaBu(); renderCessBu(); cessRinfrescaBu();
+      cessSalvaBu(sel.getAttribute("data-k"),sel.value,sel);
     });
   });
   el.querySelectorAll(".cess-nota").forEach(function(d){

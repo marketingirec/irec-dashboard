@@ -129,7 +129,13 @@ export default async function handler(req, res){
     const out = [];
     for(const riga of righe){
       const h = intestazione(riga);
-      if(h){ cols = h; continue; }
+      if(h){
+        /* Nel secondo blocco ("Da IREC") l'intestazione dei prodotti e' vuota, ma la colonna e'
+           la stessa del primo: se manca si eredita la posizione, purche' la cella sia davvero
+           vuota e non un'altra colonna. Senza, i prodotti di quel blocco sparivano in silenzio. */
+        if(h.prodotti==null && cols && cols.prodotti!=null && !norm(riga[cols.prodotti])) h.prodotti = cols.prodotti;
+        cols = h; continue;
+      }
       const prima = pulito(riga[0]);
       const soloPrima = prima && riga.slice(1).every(c=>!pulito(c));
       if(soloPrima && /^da\s+/i.test(prima)){ prov = prima.replace(/^da\s+/i,'').trim(); continue; }
