@@ -527,9 +527,14 @@ async function laylaFunnelDati(ctx){
   });
   const vuoto = ()=>({ nat:Array(12).fill(0), nuovi:Array(12).fill(0), irr:Array(12).fill(0), altri:Array(12).fill(0) });
   const voci = VW.map(vuoto), venduto = vuoto();
+  // i "di cui" del Pivot: stesse definizioni, ottenute aggiungendo un campo al raggruppamento
+  const CAMPO = { 2:'Scartato_Substage_Answered__c', 3:'Status' };
+  const QUALE = { 'DATI NON CORRETTI':'irD', 'NON HA MAI RISPOSTO':'irN', 'Nuovo':'nuovi', 'Attivo - Working':'aw' };
+  const sotto = { nuovi:vuoto(), aw:vuoto(), irD:vuoto(), irN:vuoto() };
   const query = (i,filtro)=>{
     const lead = VW[i].o==='Lead', chi = lead?'Owner.Name':'CreatedBy.Name', g = lead?CM:CMC;
-    return `SELECT ${chi} chi,${g} m,COUNT(Id) t${VW[i].won?',SUM(Amount) a':''} FROM ${lead?'Lead':'Opportunity'} WHERE ${VW[i].w}${VW[i].extra}${filtro} GROUP BY ${chi},${g}`;
+    const c = CAMPO[i];
+    return `SELECT ${chi} chi,${g} m,${c?c+' f,':''}COUNT(Id) t${VW[i].won?',SUM(Amount) a':''} FROM ${lead?'Lead':'Opportunity'} WHERE ${VW[i].w}${VW[i].extra}${filtro} GROUP BY ${chi},${g}${c?','+c:''}`;
   };
   const pezzi = (a)=>{ const o=[]; for(let j=0;j<a.length;j+=100) o.push(a.slice(j,j+100)); return o; };
   const lavori = [];
@@ -545,13 +550,15 @@ async function laylaFunnelDati(ctx){
     ris.forEach((recs,n)=>{ const { i, chi } = lavori[j+n];
       recs.forEach(r=>{ const m=(+r.m)-1; if(!(m>=0&&m<12)) return;
         const base = r.chi===LN_OP ? 'nat' : 'altri', t=+r.t||0, a=+r.a||0;
+        const s = CAMPO[i] && sotto[QUALE[r.f]];
+        if(s){ if(!chi) s[base][m]+=t; else { s[base][m]-=t; s[chi][m]+=t; } }
         if(!chi){ voci[i][base][m]+=t; if(VW[i].won) venduto[base][m]+=a; }
         else { voci[i][base][m]-=t; voci[i][chi][m]+=t; if(VW[i].won){ venduto[base][m]-=a; venduto[chi][m]+=a; } }
       }); });
   }
   // mese di compilazione dei lead che Layla ha portato a consulenza: spesso e' precedente
   const comp = ly.righe.filter(r=>r.opp).map(r=>r.comp);
-  return { anno:YEAR, dal:ly.dal, voci, venduto, comp };
+  return { anno:YEAR, dal:ly.dal, voci, sotto, venduto, comp };
 }
 const LN_NO_CONTATTO = /^(IRRINTRACCIABILE|NUMERO INESISTENTE|BLOCCATO SPAM)/i;   // scarti senza aver parlato con nessuno
 const lnFase = (st)=> /^Chiuso - (Vinto|Pending)/.test(st||'') ? 'vinte' : /^Chiuso/.test(st||'') ? 'perse' : 'aperte';
