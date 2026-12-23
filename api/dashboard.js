@@ -49,7 +49,16 @@ const II_PROD_SUB = `(SELECT OpportunityId FROM OpportunityLineItem WHERE Produc
 const II_PROD_IN  = `Id IN ${II_PROD_SUB}`;        // per tenerle DENTRO Incassi
 const NON_II_PROD = ` AND Id NOT IN ${II_PROD_SUB}`;  // per tenerle FUORI da IREC
 
-const LB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NON_II;
+/* Lead di prova, fuori da tutti i conteggi: "test" o "prova" come parola intera nel nome, "test"
+   nell'azienda, o un indirizzo @example.com. Parola intera perche' Testa, Testai, Sumitestil sono
+   clienti veri. "prova" nell'azienda non basta: nel campo azienda c'e' anche chi, cliente vero, scrive a caso.
+   Vale dal 1 dicembre 2026: i mesi prima sono gia' stati comunicati e non si riscrivono da soli.
+   Per estenderla basta spostare la data. */
+const TEST_DAL = '2026-11-30T23:00:00Z';   // mezzanotte del 1/12 in Italia
+const parola = (campo,p)=> [`${p} %`,`% ${p}`,`% ${p} %`].map(x=>`${campo} LIKE '${x}'`).join(' OR ');
+const NO_TEST = ` AND (Data_Compilazione_Questionario__c<${TEST_DAL} OR (NOT (${parola('Name','test')} OR ${parola('Name','prova')} OR Company LIKE 'test' OR ${parola('Company','test')} OR Email LIKE '%@example.com')))`;
+
+const LB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NON_II + NO_TEST;
 const OB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(CloseDate)=" + YEAR + NON_II + NON_II_PROD;
 const NP = "'NON IN TARGET PER MANCANZA DOCUMENTAZIONE','NON IN TARGET PER TRADING ONLINE','NON IN TARGET - VITTIMA DI TRUFFA','NON IN TARGET CERCA CESSIONE DEL CREDITO','NON IN TARGET CERCA ASSICURAZIONE DEL CREDITO','NON IN TARGET CERCA RECUPERO CREDITI FISCALI','NON HA CREDITI DA RECUPERARE/ VUOLE SOLO INFO','HA GIÀ RISOLTO / LO HANNO PAGATO','NON GENERA INSOLUTI'";
 const NT = "'VUOLE COLLABORARE CON NOI','NON IN TARGET PER MANCANZA DOCUMENTAZIONE','NON IN TARGET PER AZIONE LEGALE IN CORSO','NON IN TARGET PER TRADING ONLINE','NON IN TARGET - VITTIMA DI TRUFFA','NON IN TARGET CERCA CESSIONE DEL CREDITO','NON IN TARGET CERCA ASSICURAZIONE DEL CREDITO','NON IN TARGET CERCA RECUPERO CREDITI FISCALI','NON IN TARGET PER FALLIMENTO/LIQUIDAZIONE/CONCORDATO','NON IN TARGET CERCA FINANZIAMENTO PERSONALE','NON IN TARGET CERCA FINANZIAMENTO AZIENDA','NON HA CREDITI DA RECUPERARE/ VUOLE SOLO INFO','NON GENERA INSOLUTI','HA GIÀ RISOLTO / LO HANNO PAGATO'";
@@ -347,7 +356,7 @@ function buildUtm(recsByVoce){
 /* Motivazioni: la base NON e' quella del funnel (che vuole utm_source valorizzato) ma tutti i
    lead IREC dell'anno per data di compilazione, perche' la vista spiega dove si perdono, e i
    lead senza utm si perdono come gli altri. */
-const MB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR;
+const MB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NO_TEST;
 const QM_TOT  = `SELECT ${CM} m,COUNT(Id) t,COUNT(Scartato_Substage__c) s FROM Lead WHERE ${MB} GROUP BY ${CM}`;
 const QM_SUB  = `SELECT ${CM} m,Scartato_Substage__c k,COUNT(Id) t FROM Lead WHERE ${MB} AND Scartato_Substage__c!=null GROUP BY ${CM}, Scartato_Substage__c`;
 const QM_MKT  = `SELECT ${CM} m,COUNT(Id) t FROM Lead WHERE ${MB} AND Scartato_Substage_Answered__c='NON IN TARGET - MARKETING' GROUP BY ${CM}`;
