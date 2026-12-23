@@ -2307,11 +2307,23 @@ function renderMoM(){
     }
     if(isV && vintiExpanded){
       var _cI=cessPerBu("IREC");
-      [{lab:"di cui Nuovi",data:NUOVI,tip:"Clienti netti nuovi (dedup per Account, esclusi i clienti gia' vinti in passato)."},{lab:"di cui Upsell",data:UPSELL,tip:"Duplicati dello stesso mese + clienti gia' vinti in passato ri-taggati chiuso-vinto (nuovo contratto). Nuovi + Upsell = TOT."},{lab:"di cui venduti per cessione",data:_cI.n,reso:true,tip:"Dal resoconto commerciale, imputati a IREC nella tab Cessione. Non si sommano a Nuovi e Upsell: sono gia' dentro il TOT."}].forEach(function(sub){
+      [{lab:"di cui Nuovi",data:NUOVI,tip:"Clienti netti nuovi (dedup per Account, esclusi i clienti gia' vinti in passato)."},{lab:"di cui Upsell",data:UPSELL,tip:"Duplicati dello stesso mese + clienti gia' vinti in passato ri-taggati chiuso-vinto (nuovo contratto). Nuovi + Upsell = TOT."},{lab:"meno cessioni &middot; contratti",data:_cI.n,reso:true,meno:true,tip:"Contratti per cessione tolti dal TOT: si leggono nella tab Cessione, non fra i chiusi vinti di prodotto. Una riga mista conta una volta sola, dove sta la quota maggiore: l'opportunity in Salesforce e' una."}].forEach(function(sub){
         body+='<tr><td class="voce" style="padding-left:30px;font-weight:400;font-style:italic;color:var(--muted)" title="'+sub.tip+'">&#8226; '+sub.lab+'</td>';
-        for(var m=0;m<12;m++){var sv=sub.data[m];body+='<td class="tnum'+(m===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(sv==null?'<span class="muted">&mdash;</span>':nf(sv))+'</td>';}
+        for(var m=0;m<12;m++){var sv=sub.data[m];
+          body+='<td class="tnum'+(m===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(sv==null?'<span class="muted">&mdash;</span>':((sub.meno?'&minus;':'')+nf(sv)))+'</td>';}
         body+='</tr>';
       });
+      /* Il netto dei contratti, come per il venduto: il lordo resta sopra e la sottrazione si
+         vede, invece di un TOT che cala senza che si capisca di quanto. */
+      if(_cI.tot){
+        body+='<tr><td class="voce" style="font-weight:700">Chiusi Vinti netto cessioni</td>';
+        for(var mq=0;mq<12;mq++){
+          var tl=r.data[mq], tc=_cI.n[mq];
+          var nq=(tl==null)?null:Math.max(0,(tl||0)-(tc||0));
+          body+='<td class="tnum'+(mq===CUR_MONTH-1?' now':'')+'" style="font-weight:700">'+(nq==null?'<span class="muted">&mdash;</span>':nf(nq))+'</td>';
+        }
+        body+='</tr>';
+      }
     }
   });
   if(funnel==="general"){
@@ -5248,6 +5260,27 @@ var CESS_BU={}, CESSBU_OK=false, CESSBU_ERR="", CESSBU_INCORSO=false, CESSBU_SAL
    Sta nello stesso blob privato della business unit, per lo stesso motivo: la chiave contiene
    il nome del cliente e questo repo e' pubblico. */
 var CESS_DATE={}, CESSDATE_OK=false, CESSDATE_ERR="";
+/* Dove il soldo della cessione e' davvero entrato. Diverso da "di chi e' la cessione": un
+   wallet e' prodotto di RF, ma se l'opportunity in Salesforce sta su IREC quei soldi sono nel
+   Venduto di IREC. La sottrazione segue questa sede, l'etichetta segue la business unit. */
+var CESS_SEDE={}, CESSSEDE_OK=false, CESSSEDE_ERR="";
+function cessSedeChiama(corpo){
+  var o=corpo?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)}
+             :{headers:{Accept:"application/json"}};
+  return fetch("api/cessioni-sede",o).then(function(r){return r.json().catch(function(){return null;}).then(function(j){
+    if(!r.ok||!j||j.error||!j.sede)throw new Error((j&&j.error)||("HTTP "+r.status)); return j.sede;});});
+}
+function caricaCessSede(){
+  return cessSedeChiama()
+    .then(function(d){CESS_SEDE=d; CESSSEDE_OK=true; CESSSEDE_ERR="";})
+    .catch(function(e){CESSSEDE_ERR="Sedi non lette: "+String((e&&e.message)||e);});
+}
+function cessSalvaSede(k,v,sel){
+  sel.disabled=true;
+  cessSedeChiama({k:k,sede:v}).then(function(d){CESS_SEDE=d; CESSSEDE_ERR="";})
+    .catch(function(e){CESSSEDE_ERR="Sede non salvata: "+String((e&&e.message)||e);})
+    .then(function(){ cessBuRidisegna(); });
+}
 function cessDataChiama(corpo){
   var o=corpo?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)}
              :{headers:{Accept:"application/json"}};
@@ -5294,6 +5327,7 @@ function caricaCessBu(){
   if(CESSBU_INCORSO||CESSBU_SALVA)return;
   CESSBU_INCORSO=true; var giro=CESSBU_GIRO;
   caricaCessDate();                      // i mesi corretti: stessa tabella, stessa riga
+  caricaCessSede();                      // e dove il soldo e' davvero entrato
   cessBuChiama().then(cessBuMigra)
     .then(function(b){CESSBU_INCORSO=false;
       if(giro!==CESSBU_GIRO)return;      // nel frattempo si e' salvata una scelta: questa lettura e' vecchia
@@ -5341,27 +5375,49 @@ function cessRinfrescaBu(){
 }
 function cessPerBu(bu){
   var n=new Array(12).fill(null), e=new Array(12).fill(null);
-  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0, nonQuadra=[], dateCorrette=[];
+  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0, nonQuadra=[], dateCorrette=[], sedi=[];
   if(CESSR&&CESSR.righe)CESSR.righe.forEach(function(r){
     if(r.esito!=="vinta")return;
     var b=CESS_BU[cessChiave(r)]||"";
-    if(!b){senzaBu++;return;}
+    if(!b&&!CESS_SEDE[cessChiave(r)]){senzaBu++;return;}
 
     /* Quanto di questa riga e' di questa business unit. Se e' tutta sua, tutto; se il
        contratto e' misto, solo i pezzi che le spettano, e solo se le cifre scritte nella
        colonna prodotti fanno esattamente l'importo della riga. Quando non fanno, la riga
        non entra da nessuna parte e viene dichiarata: dividere i soldi a sentimento e'
        peggio che non dividerli. */
-    var quota=null;
+    /* Se per questa riga e' stata dichiarata una sede, la sottrazione va li' e basta: tutto
+       l'importo esce dal fatturato che lo conteneva davvero, qualunque sia l'etichetta. La
+       business unit continua a dire di chi e' la cessione nella tab Cessione, non da chi si
+       toglie: erano due cose diverse schiacciate su una scelta sola. */
+    var sede=CESS_SEDE[cessChiave(r)]||"";
+    if(sede){
+      if(sede!==bu)return;
+      if(cessFuoriSf(r)){fuori++; fuoriEur+=(r.importo||0); return;}
+      var ks=cessData(r)?(+cessData(r).slice(5,7))-1:-1;
+      if(!(ks>=0&&ks<12)){senzaData++;return;}
+      n[ks]=(n[ks]||0)+1;
+      e[ks]=(e[ks]||0)+(r.importo||0);
+      var _cs=cessDataCorretta(r);
+      if(_cs)dateCorrette.push({cliente:r.cliente||r.opp||"", da:r.data, a:_cs});
+      sedi.push({cliente:r.cliente||r.opp||"", eur:r.importo||0, etichetta:b||"non assegnata"});
+      return;
+    }
+    var quota=null, conta=true;
     if(b===bu){ quota=r.importo; }
     else if(b==="Entrambe"){
       if(!(r.spacco&&r.spacco.quadra)){
         nonQuadra.push({cliente:r.cliente||r.opp||"", motivo:(r.spacco&&r.spacco.motivo)||"prodotti non leggibili"});
         return;
       }
-      quota=0;
-      r.spacco.pezzi.forEach(function(p){ if(p.bu===bu)quota+=p.eur; });
+      quota=0; var altra=0;
+      r.spacco.pezzi.forEach(function(p){ if(p.bu===bu)quota+=p.eur; else if(p.bu)altra+=p.eur; });
       if(!quota)return;
+      /* I soldi si dividono, il contratto no: in Salesforce l'opportunity e' UNA. Contarla in
+         tutte e due le business unit vorrebbe dire, sottraendola, cancellare due contratti
+         dove ce n'era uno. Il conteggio va a chi ha la quota maggiore; a pari merito a IREC,
+         per avere una regola ferma invece di un caso. */
+      conta = (quota>altra) || (quota===altra && bu==="IREC");
     } else return;
     if(quota==null)return;
 
@@ -5372,7 +5428,7 @@ function cessPerBu(bu){
     var _d=cessData(r);
     var k=_d?(+_d.slice(5,7))-1:-1;
     if(!(k>=0&&k<12)){senzaData++;return;}
-    n[k]=(n[k]||0)+1;
+    if(conta)n[k]=(n[k]||0)+1;
     e[k]=(e[k]||0)+quota;
     var _corr=cessDataCorretta(r);
     if(_corr)dateCorrette.push({cliente:r.cliente||r.opp||"", da:r.data, a:_corr});
@@ -5381,7 +5437,7 @@ function cessPerBu(bu){
   n.forEach(function(v){tot+=(v||0);});
   e.forEach(function(v){totEur+=(v||0);});
   return {n:n,eur:e,tot:tot,totEur:totEur,fuori:fuori,fuoriEur:fuoriEur,
-          senzaBu:senzaBu,senzaData:senzaData,nonQuadra:nonQuadra,dateCorrette:dateCorrette};
+          senzaBu:senzaBu,senzaData:senzaData,nonQuadra:nonQuadra,dateCorrette:dateCorrette,sedi:sedi};
 }
 /* La nota sotto le tabelle: dice da dove viene il numero e che cosa non ci sta dentro. */
 /* La spesa ADV delle campagne cessione che gira DENTRO gli account di questa business unit.
@@ -5436,6 +5492,13 @@ function cessNotaBu(c,bu,lordo,mese){
   }
   p.push('Chi prende la trattativa lo scegli tu riga per riga nella tab <b>Cessione</b>. Dove hai scelto <b>Entrambe</b>, l\u2019importo'
     +' \u00e8 spaccato con le <b>cifre scritte nella colonna prodotti</b> del foglio.');
+  if(c.sedi&&c.sedi.length){
+    /* Una riga che esce da un totale diverso dalla sua etichetta e' la cosa meno intuitiva di
+       tutto il meccanismo: va scritta, o il lettore cerca quei soldi nell'altra tabella. */
+    p.push('<b>Tolte da '+bu+' perch\u00e9 \u00e8 qui che il soldo era entrato</b>, anche se la cessione \u00e8 etichettata altrove: '
+      + c.sedi.map(function(x){ return esc(x.cliente)+' '+eur(x.eur)+' (cessione di '+esc(x.etichetta)+')'; }).join('; ')
+      +'. In Salesforce l\u2019opportunity sta su '+bu+', quindi quei soldi erano nel suo fatturato e da l\u00ec devono uscire.');
+  }
   if(c.dateCorrette&&c.dateCorrette.length){
     /* Una data spostata cambia il mese da cui si sottrae: va detta, o il mese di destinazione
        cala senza motivo apparente e quello di partenza resta gonfio senza che si capisca. */
@@ -5685,7 +5748,7 @@ function renderCessTrattative(){
     if(d)return d;
     return String(b.data||"").localeCompare(String(a.data||""));
   });
-  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th style="text-align:left">Prodotti</th><th>Business unit</th><th>Mese</th><th>Note</th></tr></thead><tbody>';
+  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th style="text-align:left">Prodotti</th><th>Business unit</th><th>Fatturato in</th><th>Mese</th><th>Note</th></tr></thead><tbody>';
   lista.forEach(function(r){
     var k=cessChiave(r), bu=CESS_BU[k]||"";
     var cl=r.esito==="vinta"?"cess-vinta":(r.esito==="pending"?"cess-pending":"cess-persa");
@@ -5703,6 +5766,7 @@ function renderCessTrattative(){
         +'<option value="RF"'+(bu==="RF"?" selected":"")+'>RF</option>'
         +'<option value="Entrambe"'+(bu==="Entrambe"?" selected":"")+'>Entrambe</option>'
       +'</select></td>'
+      +'<td>'+cessSelSede(r,k)+'</td>'
       +'<td>'+cessSelMese(r,k)+'</td>'
       +'<td><div class="cess-nota" data-aperta="0" title="Clic per aprire o chiudere">'+esc(r.note||"")+'</div></td></tr>';
   });
@@ -5711,6 +5775,9 @@ function renderCessTrattative(){
     sel.addEventListener("change",function(){
       cessSalvaBu(sel.getAttribute("data-k"),sel.value,sel);
     });
+  });
+  el.querySelectorAll("select.cess-sede").forEach(function(sel){
+    sel.addEventListener("change",function(){ cessSalvaSede(sel.getAttribute("data-k"),sel.value,sel); });
   });
   el.querySelectorAll("select.cess-data").forEach(function(sel){
     sel.addEventListener("change",function(){ cessSalvaData(sel.getAttribute("data-k"),sel.value,sel); });
@@ -5724,6 +5791,19 @@ function renderCessTrattative(){
    e' "dal foglio", cosi' la correzione si toglie com'e' stata messa. Si vedono solo i mesi
    dell'anno in corso: una cessione che si sposta di anno e' un altro problema, e inventarsi
    una tendina che lo fa senza dirlo sarebbe peggio che non farlo. */
+/* "Fatturato in" dice da quale totale togliere, non di chi e' la cessione. Si compila solo
+   dove le due cose non coincidono - un prodotto RF venduto su un'opportunity IREC - e per
+   questo il valore di partenza e' "come la business unit". */
+function cessSelSede(r,k){
+  if(r.esito!=="vinta")return '<span class="muted">&mdash;</span>';
+  var scelto=CESS_SEDE[k]||"";
+  var h='<select class="cess-sede"'+(CESSSEDE_OK?'':' disabled title="Sedi non ancora caricate"')
+    +' data-k="'+esc(k)+'" title="Da quale fatturato togliere questo importo. Serve quando il prodotto e\u0300 di una business unit ma l\u0027opportunity in Salesforce sta sull\u0027altra.">'
+    +'<option value=""'+(scelto?"":" selected")+'>come la business unit</option>'
+    +'<option value="IREC"'+(scelto==="IREC"?" selected":"")+'>IREC</option>'
+    +'<option value="RF"'+(scelto==="RF"?" selected":"")+'>RF</option>';
+  return h+'</select>';
+}
 function cessSelMese(r,k){
   if(r.esito!=="vinta")return '<span class="muted">&mdash;</span>';
   var base=r.data||"", scelto=CESS_DATE[k]||"";
