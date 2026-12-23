@@ -450,7 +450,9 @@
     <div class="card" style="margin-bottom:18px">
       <div class="card-h">
         <h2>Layla &mdash; chiamate dell&rsquo;agente vocale</h2>
-        <span id="lyPeriodi" style="display:inline-flex;flex-wrap:wrap;gap:4px"></span>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="hint" id="lyQuando"></span>
+          <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Mese <select id="lyMese"></select></label>
+          <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Periodo <select id="lyPeriodo"><option value="">Tutto</option><option value="oggi">Oggi</option><option value="ieri">Ieri</option><option value="7g">Ultimi 7 giorni</option><option value="15g">Ultimi 15 giorni</option></select></label></div>
       </div>
       <div class="card-b scroll"><table id="lyKpi"></table></div>
       <p class="hint" id="lyNota" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
@@ -3163,7 +3165,7 @@ function renderTMK(){
    Una riga per lead con l'elenco delle sue chiamate, da /api/dashboard?view=layla. Il periodo
    filtra le CHIAMATE: un lead entra se e' stato chiamato almeno una volta in quei giorni.
    L'esito invece e' sempre quello di oggi, perche' Salesforce non lo lega alla singola chiamata. */
-var LY=null, LY_ERR="", LY_INCORSO=false, lyPer="tutto";
+var LY=null, LY_ERR="", LY_INCORSO=false, lyPer="";   // "" = tutto, "oggi", "ieri", "7g", "15g" oppure un mese "AAAA-MM"
 var LY_CL=[{k:"nuovi",n:"Nuovi"},{k:"irr",n:"Irrintracciabili"}];
 var LY_ES={app:"Consulenza fissata",aperto:"In lavorazione",scartato:"Scartato",altri:"Convertito da un operatore"};
 function lyGiorno(iso){return new Date(iso).toLocaleDateString("sv-SE",{timeZone:"Europe/Rome"});}   // AAAA-MM-GG
@@ -3180,16 +3182,22 @@ async function ensureLayla(){
   }catch(e){LY_ERR=String(e&&e.message||e);}
   LY_INCORSO=false; renderLayla();
 }
-function lyDentro(g){
-  if(lyPer==="tutto")return true;
-  if(lyPer==="7g"){var d=new Date();d.setDate(d.getDate()-6);return g>=lyGiorno(d.toISOString());}
-  return g.slice(0,7)===lyPer;
+// primo e ultimo giorno del periodo scelto, compresi; null = tutto. "Oggi" e' il giorno in Italia
+function lyIntervallo(){
+  function meno(n){var d=new Date(lyGiorno(new Date().toISOString())+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10);}
+  if(!lyPer)return null;
+  if(lyPer==="oggi")return [meno(0),meno(0)];
+  if(lyPer==="ieri")return [meno(1),meno(1)];
+  if(lyPer==="7g")return [meno(6),meno(0)];
+  if(lyPer==="15g")return [meno(14),meno(0)];
+  return [lyPer+"-01",lyPer+"-31"];
 }
+function lyDentro(g){var i=lyIntervallo(); return !i||(g>=i[0]&&g<=i[1]);}
 function lyRighe(){return LY.righe.map(function(r){
   return {r:r,n:r.gg.filter(lyDentro)};}).filter(function(x){return x.n.length;});}
 function renderLayla(){
   var kpi=document.getElementById("lyKpi"); if(!kpi)return;
-  var altri=["lyGiorni","lyEsiti","lyLead","lyNota","lyPeriodi"].map(function(i){return document.getElementById(i);});
+  var altri=["lyGiorni","lyEsiti","lyLead","lyNota","lyQuando"].map(function(i){return document.getElementById(i);});
   if(!LY){
     altri.forEach(function(e){e.innerHTML="";});
     kpi.innerHTML='<tbody><tr><td class="voce muted">'+(LY_ERR?"Dati non disponibili: "+esc(LY_ERR):"Caricamento da Salesforce&hellip;")+'</td></tr></tbody>';
@@ -3197,9 +3205,12 @@ function renderLayla(){
   }
   // periodo
   var mesi={}; LY.righe.forEach(function(r){r.gg.forEach(function(g){mesi[g.slice(0,7)]=1;});});
-  var per=[["tutto","Tutto"],["7g","Ultimi 7 giorni"]].concat(Object.keys(mesi).sort().map(function(m){return [m,MESI_LUNGHI[+m.slice(5)-1]+" "+m.slice(0,4)];}));
-  altri[4].innerHTML=per.map(function(p){var on=p[0]===lyPer;
-    return '<button type="button" data-p="'+p[0]+'" aria-pressed="'+on+'" style="font:inherit;font-size:11.5px;line-height:1;padding:5px 8px;border:1px solid;border-radius:8px;cursor:pointer;'+(on?"background:var(--accent);color:#fff;border-color:var(--accent)":"background:var(--surface);color:var(--ink);border-color:var(--border)")+'">'+p[1]+'</button>';}).join("");
+  var eMese=/^\d{4}-/.test(lyPer), iv=lyIntervallo();
+  document.getElementById("lyMese").innerHTML='<option value="">Tutti i mesi</option>'+Object.keys(mesi).sort().reverse().map(function(m){
+    return '<option value="'+m+'">'+MESI_LUNGHI[+m.slice(5)-1]+" "+m.slice(0,4)+'</option>';}).join("");
+  document.getElementById("lyMese").value=eMese?lyPer:"";
+  document.getElementById("lyPeriodo").value=eMese?"":lyPer;
+  altri[4].innerHTML=iv&&!eMese?(iv[0]===iv[1]?lyGG(iv[0]):"dal "+lyGG(iv[0])+" al "+lyGG(iv[1])):"";
   var R=lyRighe();
   var col=[R.filter(function(x){return x.r.cl==="nuovi";}),R.filter(function(x){return x.r.cl==="irr";}),R];
   var testa='<th>Nuovi</th><th>Irrintracciabili</th><th>Totale</th></tr></thead>';
@@ -3228,7 +3239,7 @@ function renderLayla(){
     +'</tbody>';
   altri[3].innerHTML='<b>Nuovi</b>: alla prima chiamata il lead era intestato a <code>Marketing Irec</code>. <b>Irrintracciabili</b>: era intestato a un operatore, di norma Natascia Panteca. '
     +'<b>Hanno risposto</b> &egrave; un valore minimo: Salesforce conserva solo la nota dell&rsquo;ultimo tentativo, quindi chi ha parlato e poi non ha pi&ugrave; risposto non viene contato. '
-    +'Il periodo filtra le chiamate, gli esiti sono quelli di oggi. Dati dal '+lyGG(LY.dal)+'/'+LY.dal.slice(0,4)+(LY.test?'; esclusi '+nf(LY.test)+' lead di prova':'')+(LY.orfane?'; '+nf(LY.orfane)+' chiamate senza lead non conteggiate':'')+'.';
+    +'<b>Mese e periodo</b> filtrano le chiamate: conta chi &egrave; stato chiamato in quei giorni. Risposte, consulenze ed esiti sono invece quelli del lead a oggi, anche se arrivati in un altro giorno. Dati dal '+lyGG(LY.dal)+'/'+LY.dal.slice(0,4)+(LY.test?'; esclusi '+nf(LY.test)+' lead di prova':'')+(LY.orfane?'; '+nf(LY.orfane)+' chiamate senza lead non conteggiate':'')+'.';
   // esiti: gruppi e, sotto gli scartati, i motivi
   var motivi={}; R.forEach(function(x){if(x.r.esito==="scartato"){var m=x.r.motivo||"Senza motivo";motivi[m]=(motivi[m]||0)+1;}});
   function es(k){return function(a){var n=conta(a,function(r){return r.esito===k;});return nf(n)+' <span class="muted" style="font-weight:400">'+perc(n,a.length)+'</span>';};}
@@ -6052,8 +6063,8 @@ function initControls(){
     if(k>=0){if(lfMesi.length>1)lfMesi.splice(k,1);}else lfMesi.push(i);   // resta sempre almeno 1 mese
     renderLaylaFunnel();});
   // Layla: periodo e filtri dell'elenco
-  document.getElementById("lyPeriodi").addEventListener("click",function(ev){
-    var b=ev.target.closest("button[data-p]"); if(!b)return; lyPer=b.getAttribute("data-p"); renderLayla();});
+  // mese e periodo si escludono: sceglierne uno azzera l'altro
+  ["lyMese","lyPeriodo"].forEach(function(i){document.getElementById(i).addEventListener("change",function(ev){lyPer=ev.target.value; renderLayla();});});
   ["lyFCl","lyFEs"].forEach(function(i){document.getElementById(i).addEventListener("change",function(){if(LY)lyElenco(lyRighe());});});
   // filtro periodo (date pickers)
   var dS=document.getElementById("dStart"), dE=document.getElementById("dEnd");
