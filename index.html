@@ -5332,7 +5332,14 @@ function cessNotaBu(c,bu,lordo,mese){
     p.push('<b>Tutti i KPI qui sotto sono calcolati su questo netto</b> \u2014 MER, ROAS, AOV, % gestito \u2014'
       + (_advTot ? (' e anche la <b>spesa ADV \u00e8 al netto</b> delle campagne cessione che girano negli account di '+bu
           +(_adv?', '+eur(_adv)+' nel mese':'')+' ('+eur(_advTot)+' sull\u2019anno): togliere i ricavi tenendo i costi non abbassa un rapporto, lo falsa.')
-        : '. La spesa ADV resta quella letta dagli account: le campagne cessione non risultano separabili, quindi su MER e ROAS pesa ancora.'));
+        : (CESS&&CESS.advBu
+            /* La spesa si e' letta e in questa business unit non c'e': e' diverso da "non si sa".
+               Va detto, perche' e' la ragione per cui il MER scende senza niente in cambio. */
+            ? '. <b>Dal denominatore invece non esce niente:</b> le campagne cessione non girano negli account di '+bu
+              +', la loro spesa sta tutta sull\u2019altra business unit'
+              +(cessAdvBuTot(bu==="RF"?"IREC":"RF")?' ('+eur(cessAdvBuTot(bu==="RF"?"IREC":"RF"))+' sull\u2019anno)':'')
+              +'. Quindi '+bu+' perde i ricavi delle cessioni senza perderne i costi, e <b>MER e ROAS scendono senza compensazione</b>: non \u00e8 un peggioramento del prodotto, \u00e8 questo.'
+            : '. La spesa ADV resta quella letta dagli account: la divisione per account non \u00e8 disponibile, quindi su MER e ROAS pesa ancora.')));
   }
   p.push('Chi prende la trattativa lo scegli tu riga per riga nella tab <b>Cessione</b>. Dove hai scelto <b>Entrambe</b>, l\u2019importo'
     +' \u00e8 spaccato con le <b>cifre scritte nella colonna prodotti</b> del foglio.');
