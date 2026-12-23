@@ -1190,7 +1190,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         <ul class="taxbul">
           <li><b>Cessione non &egrave; una terza business unit.</b> Si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra <b>caso per caso</b>, nella tab <b>Trattative</b>.</li>
           <li><b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle <b>non vanno sommate</b>. &Egrave; una lente sopra gli stessi lead, non un binario separato.</li>
-          <li><b>Al contrario di Incassi Intelligenti, Cessione non viene tolta dal funnel IREC.</b> Toglierla cambierebbe numeri IREC gi&agrave; pubblicati, per un prodotto che a IREC appartiene davvero, almeno in parte.</li>
+          <li><b>I lead no, i soldi s&igrave;.</b> Al contrario di Incassi Intelligenti, Cessione <b>non viene tolta dal funnel</b> IREC: i contatti restano contati dove sono. Il <b>venduto</b> invece <b>esce</b>, dal Venduto di IREC e dal Totale Fatturato di RF, perch&eacute; le cessioni si leggono qui e non dentro il fatturato di prodotto. Il lordo resta scritto sopra la sottrazione, cos&igrave; il conto si verifica.</li>
           <li><b>Le voci del funnel sono le stesse del funnel IREC</b>, riusate con gli stessi criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente.</li>
         </ul>
 
@@ -1237,8 +1237,8 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
           <tr><td class="voce">Venduto &middot; valore dei chiusi vinti <span class="muted" style="font-weight:400">&#9679; resoconto</span></td><td>Foglio commerciale &middot; <code>possibile importo contratto (minimo)</code></td><td>La somma degli importi delle sole righe vinte. &Egrave; un <b>minimo dichiarato</b>, non un fatturato: la colonna si chiama cos&igrave;. Le righe con <b>N.D.</b> contano come vinte ma portano <b>zero euro</b>, quindi il totale &egrave; un <b>pavimento</b>, non una cifra esatta.</td></tr>
           <tr><td class="voce">di cui da LEAD<br><span class="muted" style="font-weight:400">di cui da IREC</span></td><td>Foglio commerciale &middot; blocco di appartenenza</td><td>Il foglio ha due blocchi: <b>Da LEAD</b> (arrivati dalla <b>pubblicit&agrave;</b>) e <b>Da IREC</b> (erano <b>gi&agrave; clienti</b>). Le due righe sommate fanno il <b>Venduto</b>. Servono a separare il fatturato che l&rsquo;ADV ha prodotto da quello che avremmo avuto comunque.</td></tr>
           <tr><td class="voce">ROAS &middot; venduto da LEAD / spesa ADV</td><td>&mdash;</td><td>Solo il <b>venduto da LEAD</b> diviso la <b>spesa ADV</b> dello stesso mese, in percentuale come il MER di RF. Il <b>totale dell&rsquo;anno non &egrave; la somma dei dodici mesi</b> ma <b>venduto totale diviso spesa totale</b>: sommare percentuali non vuol dire niente. Un mese con spesa e <b>senza</b> vendite d&agrave; <b>0%</b>, che &egrave; un&rsquo;informazione; un mese <b>senza spesa</b> d&agrave; <b>&mdash;</b>, perch&eacute; dividere per zero no.</td></tr>
-          <tr><td class="voce">Business unit</td><td>&mdash; &middot; scelta a mano</td><td>Chi si prende la trattativa, <b>IREC o RF</b>, lo decidi tu riga per riga nella tab <b>Trattative</b>. &Egrave; una <b>decisione</b>, non un dato del foglio, ed &egrave; <b>condivisa</b>: la vede chiunque apra la dashboard. Da l&igrave; alimenta le righe <b>di cui venduti per cessione</b> nelle dashboard IREC e RF. Per decidere c&rsquo;&egrave; accanto la colonna <b>Prodotti</b>, che viene da <b>prodotti acquistati con cessioni</b> del foglio.</td></tr>
-          <tr><td class="voce">di cui venduti per cessione <span class="muted" style="font-weight:400">(in IREC e RF)</span></td><td>Foglio commerciale &times; business unit</td><td>Le cessioni vinte che compaiono <b>dentro</b> le dashboard di prodotto: in IREC sotto <b>Chiusi Vinti TOT</b> e sotto <b>Venduto</b>, in RF sotto <b>Numero ordini</b> e <b>Totale Fatturato</b>. Sono <b>&ldquo;di cui&rdquo;</b>, non righe in pi&ugrave;: l&rsquo;opportunity esiste in Salesforce ed &egrave; gi&agrave; dentro quei totali. <b>Con un&rsquo;eccezione:</b> le righe <i>Non ancora creata</i> in Salesforce non esistono, quindi <b>non</b> sono nei totali e <b>non</b> vengono sommate &mdash; si contano a parte e la nota sotto la tabella le dichiara con l&rsquo;importo. Stesso trattamento per le vinte <b>senza business unit</b> e per quelle <b>senza data</b>.</td></tr>
+          <tr><td class="voce">Business unit</td><td>&mdash; &middot; scelta a mano</td><td>Chi si prende la trattativa lo decidi tu riga per riga nella tab <b>Trattative</b>: <b>IREC</b>, <b>RF</b> oppure <b>Entrambe</b>. &Egrave; una <b>decisione</b>, non un dato del foglio, ed &egrave; <b>condivisa</b>: la vede chiunque apra la dashboard. Da l&igrave; alimenta la <b>sottrazione</b> nelle dashboard IREC e RF. Per decidere c&rsquo;&egrave; accanto la colonna <b>Prodotti</b>, che viene da <b>prodotti acquistati con cessioni</b> del foglio. &middot; Con <b>Entrambe</b> l&rsquo;importo viene <b>spaccato leggendo le cifre scritte in quella colonna</b>: <i>wallet</i>, <i>Partner Program</i> e <i>prepagato</i> vanno a <b>RF</b>, le <i>negoziazioni assistite</i> a <b>IREC</b>. La lettura capisce anche i moltiplicatori (&ldquo;due negoziazioni assistite a 180 l&rsquo;una&rdquo; fa 360, &ldquo;2 wallet da 500&euro;&rdquo; fa 1.000). &middot; <b>Vale solo se la somma dei pezzi fa esattamente l&rsquo;importo della riga:</b> se non torna, o se un prodotto non &egrave; riconosciuto, la riga <b>non viene spaccata n&eacute; sottratta</b> da nessuna delle due, e compare negli avvisi sotto la tabella col motivo preciso. Dividere i soldi a sentimento &egrave; peggio che non dividerli.</td></tr>
+          <tr><td class="voce">meno cessioni <span class="muted" style="font-weight:400">(in IREC e RF)</span></td><td>Foglio commerciale &times; business unit</td><td>Il venduto per cessione <b>esce</b> dal fatturato di prodotto: in IREC dal <b>Venduto</b>, in RF dal <b>Totale Fatturato</b>. Le cessioni si leggono nella tab Cessione, non dentro i numeri di IREC e RF. Il <b>lordo resta scritto sopra</b> e la sottrazione ha la sua riga, cos&igrave; il conto si rif&agrave; a occhio e nessun totale cala senza che si veda da dove. &middot; <b>Il conteggio degli ordini no:</b> in RF resta un <i>di cui</i>, si sottrae solo l&rsquo;importo. &middot; <b>MER e ROAS di RF restano sul fatturato lordo</b>, ed &egrave; voluto: la spesa ADV delle cessioni &egrave; ancora dentro l&rsquo;investimento ads di RF, e togliere i ricavi lasciando i costi darebbe un MER falsamente basso. &middot; <b>Non si sottrae</b> quello che nei totali non c&rsquo;era: le righe <i>Non ancora creata</i> in Salesforce non esistono, e quelle <b>senza business unit</b> non sono di nessuno. Se la sottrazione dovesse <b>superare il lordo</b> compare un avviso in rosso, perch&eacute; vorrebbe dire che quelle cessioni in quel totale non erano mai entrate.</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -2263,18 +2263,33 @@ function renderMoM(){
     body+='</tr>';
     /* L'importo delle stesse cessioni, sulla riga sotto il Venduto: il numero senza l'importo
        dice quante, non quanto, ed e' l'importo quello che si confronta col budget. */
+    /* Il venduto delle cessioni esce dal Venduto di IREC: si legge nella tab Cessione, non
+       dentro il fatturato di prodotto. Il lordo pero' resta scritto sopra e la sottrazione
+       ha la sua riga: un totale che cala senza che si veda da dove non si verifica. */
     var _cE=cessPerBu("IREC");
-    if(_cE.tot){
-      body+='<tr><td class="voce" style="padding-left:30px;font-weight:400;font-style:italic;color:var(--muted)" title="Dal resoconto commerciale, imputati a IREC nella tab Cessione. Gia&rsquo; compreso nel Venduto qui sopra.">&#8226; di cui per cessione <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span></td>';
+    if(_cE.totEur){
+      body+='<tr><td class="voce" style="padding-left:30px;font-weight:400;font-style:italic;color:var(--muted)" title="Venduto per cessione imputato a IREC nella tab Cessione. Viene tolto dal Venduto qui sopra.">&#8226; meno cessioni <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span></td>';
       for(var mc=0;mc<12;mc++){var cv=_cE.eur[mc];
-        body+='<td class="tnum'+(mc===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(cv==null?'<span class="muted">&mdash;</span>':eur(cv))+'</td>';}
+        body+='<td class="tnum'+(mc===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(cv==null?'<span class="muted">&mdash;</span>':('&minus;'+eur(cv)))+'</td>';}
+      body+='</tr>';
+      body+='<tr><td class="voce" style="font-weight:700">Venduto netto cessioni <span class="muted" style="font-size:11px;font-weight:400">&middot; &euro;</span></td>';
+      for(var mn=0;mn<12;mn++){
+        /* Senza lordo non c'e' un netto: con il Venduto ancora vuoto, togliere la cessione
+           darebbe un numero negativo che si legge come una perdita invece che come "non lo
+           sappiamo ancora". */
+        var fl=FATTURATO[mn], tg=_cE.eur[mn];
+        var nv=(fl==null)?null:(fl-(tg||0));
+        body+='<td class="tnum'+(mn===CUR_MONTH-1?' now':'')+'" style="font-weight:700">'+(nv==null?'<span class="muted">&mdash;</span>':eur(nv))+'</td>';
+      }
       body+='</tr>';
     }
   }
   body+='</tbody>';
   document.getElementById("momTable").innerHTML=head+body;
   var _nI=document.getElementById("momCessNota");
-  if(_nI){var _cN=cessPerBu("IREC"), _t=(funnel==="general")?cessNotaBu(_cN,"IREC"):"";
+  if(_nI){var _cN=cessPerBu("IREC"), _lo=null;
+    FATTURATO.forEach(function(x){ if(x!=null)_lo=(_lo||0)+x; });
+    var _t=(funnel==="general")?cessNotaBu(_cN,"IREC",_lo):"";
     _nI.innerHTML=_t; _nI.style.display=_t?"":"none";}
   var cx=document.querySelector("#momTable .cx-row"); if(cx){var tc=function(){contattExpanded=!contattExpanded;renderMoM();};cx.addEventListener("click",tc);cx.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();tc();}});}
   var ir=document.querySelector("#momTable .ir-row"); if(ir){var ti=function(){irrExpanded=!irrExpanded;renderMoM();};ir.addEventListener("click",ti);ir.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();ti();}});}
@@ -3462,10 +3477,15 @@ function renderRF(){
   body+=line("Offline",{bud:bOff,real:off,sub:"SF Chiuso-Vinto, non tondi",pend:offP});
   body+=line("Partner",{bud:bPart,real:part,sub:"SF Chiuso-Vinto, tondi",pend:partP});
   body+=line("Totale Fatturato",{bud:fatB,real:fatR,bold:true});
+  /* Come in IREC: le cessioni escono dal fatturato RF, ma il lordo resta sopra e la
+     sottrazione ha la sua riga, cosi' il conto si rifa' a occhio. */
   var _cR=cessPerBu("RF");
-  if(_cR.eur[i]!=null)
-    body+=line('di cui per cessione <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span>',
-      {real:_cR.eur[i],indent:true,noDelta:true,tip:"Dal resoconto commerciale, imputati a RF nella tab Cessione. Gia' compreso nel Totale Fatturato qui sopra."});
+  if(_cR.eur[i]!=null){
+    body+=line('meno cessioni <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span>',
+      {real:-_cR.eur[i],indent:true,noDelta:true,tip:"Venduto per cessione imputato a RF nella tab Cessione. Viene tolto dal Totale Fatturato qui sopra."});
+    body+=line("Totale Fatturato netto cessioni",{real:fatR-_cR.eur[i],bold:true,noDelta:true,
+      tip:"Totale Fatturato meno il venduto per cessione. MER e ROAS qui sotto restano calcolati sul fatturato LORDO, perche' la spesa ADV delle cessioni e' ancora dentro l'investimento ads di RF: toglierne i ricavi e lasciarne i costi darebbe un MER falsamente basso."});
+  }
   body+=sec("Ordini &amp; AOV");
   body+=line("Numero ordini",{bud:ordTotB,real:ordTotR,fmt:"num",bold:true});
   body+=line("Online",{bud:ordOnB,real:ordOnR,fmt:"num",indent:true,sub:"solo ordini con incasso &gt; 0"});
@@ -3473,7 +3493,7 @@ function renderRF(){
   body+=line("Partner",{bud:null,real:ordPartR,fmt:"num",indent:true,sub:"SF Chiuso-Vinto, tondi"});
   if(_cR.n[i]!=null)
     body+=line('di cui venduti per cessione <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span>',
-      {real:_cR.n[i],fmt:"num",indent:true,noDelta:true,tip:"Dal resoconto commerciale, imputati a RF nella tab Cessione. Gia' compresi negli ordini qui sopra."});
+      {real:_cR.n[i],fmt:"num",indent:true,noDelta:true,tip:"Dal resoconto commerciale, imputati a RF nella tab Cessione. E' un di cui: il conteggio degli ordini NON viene ridotto, si sottrae solo l'importo."});
   body+=line("AOV / ticket medio",{bud:aovB,real:aovR,fmt:"aov"});
   body+=sec("Fatturato per Gestore &middot; Spontaneo + Gestito = Totale");
   body+=line("Spontaneo (non gestito)",{bud:RFB.spont[i],real:spontR,sub:"online senza codice venditore"});
@@ -3497,7 +3517,7 @@ function renderRF(){
   body+='</tbody>';
   el.innerHTML=head+body;
   var _nR=document.getElementById("rfCessNota");
-  if(_nR){var _tR=cessNotaBu(_cR,"RF"); _nR.innerHTML=_tR; _nR.style.display=_tR?"":"none";}
+  if(_nR){var _tR=cessNotaBu(_cR,"RF",fatR); _nR.innerHTML=_tR; _nR.style.display=_tR?"":"none";}
   var pr=el.querySelector(".rfpend-row"); if(pr){var tgp=function(){rfPendExp=!rfPendExp;renderRFActive();}; pr.addEventListener("click",tgp); pr.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tgp();}});}
   // badge "in attesa" sulle righe Online/Offline/Partner: apre la sezione In attesa
   el.querySelectorAll(".rfpend-jump").forEach(function(bd){var op=function(e){e.stopPropagation();rfPendExp=true;renderRFActive();}; bd.addEventListener("click",op); bd.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();op(e);}});});
@@ -4987,30 +5007,68 @@ function cessRinfrescaBu(){
 }
 function cessPerBu(bu){
   var n=new Array(12).fill(null), e=new Array(12).fill(null);
-  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0;
+  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0, nonQuadra=[];
   if(CESSR&&CESSR.righe)CESSR.righe.forEach(function(r){
     if(r.esito!=="vinta")return;
     var b=CESS_BU[cessChiave(r)]||"";
     if(!b){senzaBu++;return;}
-    if(b!==bu)return;
-    if(cessFuoriSf(r)){fuori++; if(r.importo!=null)fuoriEur+=r.importo; return;}
-    var i=r.data?(+r.data.slice(5,7))-1:-1;
-    if(!(i>=0&&i<12)){senzaData++;return;}
-    n[i]=(n[i]||0)+1;
-    if(r.importo!=null)e[i]=(e[i]||0)+r.importo;
+
+    /* Quanto di questa riga e' di questa business unit. Se e' tutta sua, tutto; se il
+       contratto e' misto, solo i pezzi che le spettano, e solo se le cifre scritte nella
+       colonna prodotti fanno esattamente l'importo della riga. Quando non fanno, la riga
+       non entra da nessuna parte e viene dichiarata: dividere i soldi a sentimento e'
+       peggio che non dividerli. */
+    var quota=null;
+    if(b===bu){ quota=r.importo; }
+    else if(b==="Entrambe"){
+      if(!(r.spacco&&r.spacco.quadra)){
+        nonQuadra.push({cliente:r.cliente||r.opp||"", motivo:(r.spacco&&r.spacco.motivo)||"prodotti non leggibili"});
+        return;
+      }
+      quota=0;
+      r.spacco.pezzi.forEach(function(p){ if(p.bu===bu)quota+=p.eur; });
+      if(!quota)return;
+    } else return;
+    if(quota==null)return;
+
+    /* Si sottrae solo quello che nei totali c'e' davvero. Una riga senza opportunita' in
+       Salesforce non e' mai entrata nel fatturato, quindi toglierla lo sfonderebbe verso
+       il basso di soldi mai contati. */
+    if(cessFuoriSf(r)){fuori++; fuoriEur+=quota; return;}
+    var k=r.data?(+r.data.slice(5,7))-1:-1;
+    if(!(k>=0&&k<12)){senzaData++;return;}
+    n[k]=(n[k]||0)+1;
+    e[k]=(e[k]||0)+quota;
   });
-  var tot=0; n.forEach(function(v){tot+=(v||0);});
-  return {n:n,eur:e,tot:tot,fuori:fuori,fuoriEur:fuoriEur,senzaBu:senzaBu,senzaData:senzaData};
+  var tot=0, totEur=0;
+  n.forEach(function(v){tot+=(v||0);});
+  e.forEach(function(v){totEur+=(v||0);});
+  return {n:n,eur:e,tot:tot,totEur:totEur,fuori:fuori,fuoriEur:fuoriEur,
+          senzaBu:senzaBu,senzaData:senzaData,nonQuadra:nonQuadra};
 }
 /* La nota sotto le tabelle: dice da dove viene il numero e che cosa non ci sta dentro. */
-function cessNotaBu(c,bu){
+function cessNotaBu(c,bu,lordo){
   if(!CESSR)return "";
-  var p=['I <b>venduti per cessione</b> vengono dal <b>resoconto commerciale</b>, non da Salesforce,'
-        +' e l\u2019imputazione a '+bu+' la scegli tu riga per riga nella tab <b>Cessione</b>.'];
-  if(c.tot)p.push('Sono <b>dentro</b> i numeri qui sopra, non in aggiunta: l\u2019opportunity esiste in Salesforce ed \u00e8 gi\u00e0 contata.');
-  if(c.fuori)p.push('<b>'+nf(c.fuori)+'</b> vinte imputate a '+bu+' hanno <i>Non ancora creata</i> al posto dell\u2019opportunit\u00e0'
-        +(c.fuoriEur?' ('+eur(c.fuoriEur)+')':'')+': in Salesforce non esistono, quindi <b>non</b> sono nei totali e non le ho sommate.');
-  if(c.senzaBu)p.push('<b>'+nf(c.senzaBu)+'</b> vinte non hanno ancora una business unit: non entrano n\u00e9 in IREC n\u00e9 in RF finch\u00e9 non le assegni.');
+  var p=[];
+  /* Togliere piu' di quanto c'e' vuol dire che quelle cessioni nel fatturato non erano mai
+     entrate: l'opportunity esiste in Salesforce ma non finisce in questo totale. Il numero
+     negativo da solo non lo spiega, e un totale negativo si legge come una perdita. */
+  if(lordo!=null&&c.totEur>lordo+0.5)
+    p.push('<b style="color:var(--bad)">La sottrazione ('+eur(c.totEur)+') supera il totale di '+bu+' ('+eur(lordo)+').</b>'
+      +' Vuol dire che queste cessioni in quel totale <b>non c\u2019erano</b>, quindi toglierle lo sfonda:'
+      +' da controllare se le opportunity finiscono davvero nel fatturato di '+bu+' prima di fidarsi del netto.');
+  if(c.totEur)p.push('Il <b>venduto per cessione</b> di '+bu+' (<b>'+eur(c.totEur)+'</b>) \u00e8 <b>sottratto</b> dal totale qui sopra:'
+    +' le cessioni si leggono nella tab <b>Cessione</b>, non dentro il fatturato di prodotto. Il lordo resta scritto, cos\u00ec la sottrazione si vede.');
+  p.push('Chi prende la trattativa lo scegli tu riga per riga nella tab <b>Cessione</b>. Dove hai scelto <b>Entrambe</b>, l\u2019importo'
+    +' \u00e8 spaccato con le <b>cifre scritte nella colonna prodotti</b> del foglio.');
+  if(c.nonQuadra&&c.nonQuadra.length){
+    p.push('<b style="color:var(--warn)">'+nf(c.nonQuadra.length)+' righe marcate Entrambe non sono state spaccate</b> e quindi'
+      +' <b>non</b> sono state tolte da nessuna delle due: '
+      + c.nonQuadra.map(function(x){return esc(x.cliente)+' ('+esc(x.motivo)+')';}).join('; ')+'.');
+  }
+  if(c.fuori)p.push('<b>'+nf(c.fuori)+'</b> vinte di '+bu+' hanno <i>Non ancora creata</i> al posto dell\u2019opportunit\u00e0'
+    +(c.fuoriEur?' ('+eur(c.fuoriEur)+')':'')+': in Salesforce non esistono, quindi nei totali non c\u2019erano e <b>non</b> sono state sottratte.');
+  if(c.senzaBu)p.push('<b>'+nf(c.senzaBu)+'</b> vinte non hanno ancora una business unit: non vengono tolte a nessuno finch\u00e9 non le assegni.');
   if(c.senzaData)p.push('<b>'+nf(c.senzaData)+'</b> senza data utilizzabile, fuori dallo spaccato per mese.');
   return p.join(' ');
 }

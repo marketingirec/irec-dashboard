@@ -81,6 +81,71 @@ const COL = [
   { k:'esito',    re:/^esito/ },
   { k:'note',     re:/^note/ }
 ];
+/* ---------- la colonna "prodotti acquistati con cessioni" come cifre ----------
+   Una trattativa puo' vendere roba di tutte e due le business unit nello stesso contratto
+   ("Partner program 2000+wallet 1000"), e allora l'importo va spaccato. Le cifre stanno
+   scritte li' dentro, in italiano, quindi si leggono - ma non si inventano: il risultato
+   vale solo se la somma dei pezzi fa esattamente l'importo della riga. Se non torna, la
+   riga esce dalla spaccatura e lo dice, invece di dividere i soldi a sentimento. */
+
+const BU_PAROLE = [
+  { bu:'RF',   re:/wallet|partner\s*program|prepagat/i },
+  { bu:'IREC', re:/negoziazion/i }
+];
+const CONTA = { un:1, uno:1, una:1, due:2, tre:3, quattro:4, cinque:5, sei:6, sette:7, otto:8, nove:9, dieci:10 };
+
+function numeri(t){
+  /* 2.000 e 2000 sono lo stesso numero; 180 l'una e 140EUR pure. Il punto separa le
+     migliaia solo se segue un gruppo di tre cifre, se no e' un decimale all'inglese. */
+  const out = [];
+  const re = /\d[\d.,]*/g; let m;
+  while((m = re.exec(t))){
+    let g = m[0].replace(/[.,]$/,'');
+    let v;
+    if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(g))      v = parseFloat(g.replace(/\./g,'').replace(',','.'));
+    else if(/^\d+,\d+$/.test(g))                  v = parseFloat(g.replace(',','.'));
+    else                                          v = parseFloat(g.replace(/[.,]/g,''));
+    if(isFinite(v)) out.push({ v, i:m.index, testo:g });
+  }
+  return out;
+}
+
+function buDi(t){
+  for(const p of BU_PAROLE) if(p.re.test(t)) return p.bu;
+  return null;
+}
+
+function pezzo(seg){
+  /* Il prezzo e' l'ULTIMO numero del segmento: "Partner Program RF 2000", "da 140EUR",
+     "a 180 l'una", "da 500EUR" finiscono tutti col prezzo. Il moltiplicatore, se c'e', apre
+     il segmento: "2 wallet da 500", "due negoziazioni assistite a 180 l'una". */
+  const t = seg.trim(); if(!t) return null;
+  const nn = numeri(t); if(!nn.length) return null;
+  const prezzo = nn[nn.length-1];
+  let molt = 1;
+  const capo = t.match(/^\s*(\d+|[a-z]+)/i);
+  if(capo){
+    const c = capo[1].toLowerCase();
+    if(/^\d+$/.test(c)){ if(capo.index !== prezzo.i) molt = parseInt(c,10); }
+    else if(CONTA[c] != null) molt = CONTA[c];
+  }
+  const eur = prezzo.v * molt;
+  return { eur, bu: buDi(t), testo: t };
+}
+
+function spacca(testo, totale){
+  const t = String(testo||'').trim();
+  if(!t) return { pezzi:[], quadra:false, motivo:'colonna vuota' };
+  const pezzi = t.split(/\s*\+\s*/).map(pezzo).filter(Boolean);
+  if(!pezzi.length) return { pezzi:[], quadra:false, motivo:'nessuna cifra leggibile' };
+  const somma = pezzi.reduce((a,p)=>a+p.eur,0);
+  const ignoti = pezzi.filter(p=>!p.bu).map(p=>p.testo);
+  if(totale == null)                       return { pezzi, quadra:false, motivo:'la riga non ha un importo' };
+  if(Math.abs(somma-totale) > 0.5)         return { pezzi, quadra:false, motivo:'i pezzi fanno '+somma+' ma la riga dice '+totale };
+  if(ignoti.length)                        return { pezzi, quadra:false, motivo:'prodotto non riconosciuto: '+ignoti.join('; ') };
+  return { pezzi, quadra:true, motivo:null };
+}
+
 function intestazione(riga){
   const mp = {}; let presi = 0;
   (riga||[]).forEach((c,i)=>{
@@ -152,6 +217,7 @@ export default async function handler(req, res){
         stato, esito,
         importo: euro(g('importo')),
         prodotti: g('prodotti'),
+        spacco: spacca(g('prodotti'), euro(g('importo'))),
         note: g('note'),
         discorde: !!(esito && atteso && esito!==atteso)
       });
