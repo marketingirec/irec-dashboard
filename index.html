@@ -367,6 +367,7 @@
       <button role="tab" aria-selected="false" data-tab="tmk">Operatori TMK</button>
       <button role="tab" aria-selected="false" data-tab="layla">Chiamate Layla</button>
       <button role="tab" aria-selected="false" data-tab="laylanat">Layla vs Natascia</button>
+      <button role="tab" aria-selected="false" data-tab="laylafunnel">Full Funnel</button>
     </div>
     <div class="tabgroup" data-macro="sales">
       <button role="tab" aria-selected="false" data-tab="reopen">Reopen</button>
@@ -486,6 +487,17 @@
       <div class="card-h"><h2>Irrintracciabili &mdash; Layla e Natascia</h2><span class="hint" id="lnHIrr"></span></div>
       <div class="card-b scroll"><table id="lnIrr"></table></div>
       <p class="hint" id="lnNIrr" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
+    </div>
+  </section>
+
+  <!-- ============ FULL FUNNEL LAYLA / NATASCIA ============ -->
+  <section class="panel" id="panel-laylafunnel">
+    <div class="card">
+      <div class="card-h"><h2>Full Funnel &mdash; Layla e Natascia</h2>
+        <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Mesi <span id="lfMesi" style="display:inline-flex;flex-wrap:wrap;gap:4px"></span></label>
+      </div>
+      <div class="card-b scroll"><table id="lfTab"></table></div>
+      <p class="hint" id="lfNota" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
     </div>
   </section>
 
@@ -3262,6 +3274,47 @@ function renderLaylaNat(){
   $("lnNIrr").innerHTML='<b>Il confronto qui &egrave; indicativo, i due gruppi non sono uguali.</b> Layla richiama a tappeto i lead che non avevano mai risposto. Per Natascia ci sono solo i lead gi&agrave; scartati che ha riaperto, per qualunque motivo di scarto, perch&eacute; Salesforce non conserva quello di allora. Se ne ha richiamato uno senza riaprirlo, qui non si vede. '
     +(LN.irr.gia?'Esclusi '+nf(LN.irr.gia)+' lead riaperti da Natascia dopo una chiamata di Layla.':'');
 }
+/* Full Funnel: il Real del Pivot General diviso per chi ha gestito la fase TMK, da ?view=laylafunnel */
+var LF=null, LF_ERR="", LF_INCORSO=false, lfMesi=[CUR_MONTH-1];
+async function ensureLaylaFunnel(){
+  if(LF||LF_INCORSO){renderLaylaFunnel();return;}
+  LF_INCORSO=true; LF_ERR=""; renderLaylaFunnel();
+  try{
+    var r=await fetch("api/dashboard?view=laylafunnel",{headers:{Accept:"application/json"}});
+    var d=await r.json().catch(function(){return null;});
+    if(!r.ok||!d||!d.voci)throw new Error((d&&d.error)||("HTTP "+r.status));
+    LF=d;
+  }catch(e){LF_ERR=String(e&&e.message||e);}
+  LF_INCORSO=false; renderLaylaFunnel();
+}
+function renderLaylaFunnel(){
+  var tab=document.getElementById("lfTab"), nota=document.getElementById("lfNota"), chips=document.getElementById("lfMesi"); if(!tab)return;
+  chips.innerHTML=MESI_LUNGHI.slice(0,CUR_MONTH).map(function(nm,i){var on=lfMesi.indexOf(i)>=0;
+    return '<button type="button" data-m="'+i+'" aria-pressed="'+on+'" title="'+nm+(i===CUR_MONTH-1?" (in corso)":"")+'" style="font:inherit;font-size:11.5px;line-height:1;padding:5px 8px;border:1px solid;border-radius:8px;cursor:pointer;'+(on?"background:var(--accent);color:#fff;border-color:var(--accent)":"background:var(--surface);color:var(--ink);border-color:var(--border)")+'">'+nm.slice(0,3)+(i===CUR_MONTH-1?"&middot;":"")+'</button>';}).join("");
+  if(!LF){nota.innerHTML="";
+    tab.innerHTML='<tbody><tr><td class="voce muted">'+(LF_ERR?"Dati non disponibili: "+esc(LF_ERR):"Caricamento da Salesforce&hellip;")+'</td></tr></tbody>';return;}
+  function som(a){return lfMesi.reduce(function(t,m){return t+(+a[m]||0);},0);}
+  function bud(a){var ok=false,t=0;lfMesi.forEach(function(m){var x=a&&a[m];if(x!=null&&x!==""){t+=+x;ok=true;}});return ok?t:null;}
+  function col(o){var n=som(o.nuovi),i=som(o.irr),nt=som(o.nat),al=som(o.altri);return {tot:n+i+nt+al,layla:n+i,nuovi:n,irr:i,nat:nt,altri:al};}
+  function perc(n,d){return '<td class="tnum" style="color:var(--accent)">'+(d?(n/d*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":'<span class="muted">&mdash;</span>')+'</td>';}
+  var R=LF.voci.map(col), T=R[0], V=col(LF.venduto);
+  function riga(nome,b,c,f,pc,sep){
+    function td(v,mut){return '<td class="tnum'+(mut?' muted':'')+'">'+f(v)+'</td>';}
+    function p(k){return pc?perc(c[k],T[k]):'<td class="tnum muted">&mdash;</td>';}
+    return '<tr'+(sep?' class="sep"':'')+'><td class="voce">'+nome+'</td>'+td(b,1)+td(c.tot)+p("tot")+td(c.layla)+p("layla")+td(c.nuovi,1)+td(c.irr,1)+td(c.nat)+p("nat")+td(c.altri,1)+'</tr>';}
+  tab.innerHTML='<thead><tr><th class="voce">Voce funnel</th><th>Budget</th><th>Real</th><th>% Real</th><th>Layla</th><th>% Layla</th><th>di cui<br>nuovi</th><th>di cui<br>irrintr.</th><th>Natascia</th><th>% Natascia</th><th>Altri</th></tr></thead><tbody>'
+    +REAL.general.map(function(r,i){return riga(i===7?"Chiusi Vinti TOT":r.voce,bud(BUDGET.general[r.voce]),R[i],nf,true);}).join("")
+    +riga('Venduto <span class="muted" style="font-size:11px">&middot; &euro;</span>',bud(VENDUTO_BUD),V,eur,false,true)+'</tbody>';
+  // consulenze di Layla nate da lead compilati fuori dai mesi scelti
+  var dentro={}; lfMesi.forEach(function(m){dentro[LF.anno+"-"+pad2(m+1)]=1;});
+  var fuori=LF.comp.filter(function(m){return !dentro[m];}).length;
+  nota.innerHTML='<b>Real</b> &egrave; lo stesso del Pivot in General: Layla + Natascia + Altri. Le percentuali sono sui Totali entrati della stessa colonna. '
+    +'<b>Lead</b> (prime quattro voci): di Layla se li ha chiamati lei, anche quando prima li aveva lavorati Natascia; gli altri vanno all&rsquo;intestatario. '
+    +'<b>Da MQL in gi&ugrave;</b>: di chi ha fissato la consulenza. <b>Altri</b>: lead di altri operatori e trattative create direttamente dai sales. '
+    +'I lead contano nel mese di compilazione, le trattative in quello di chiusura prevista. '
+    +(R[4].layla&&fuori?'<b>Attenzione alle % di Layla da MQL in gi&ugrave;:</b> '+nf(fuori)+' delle sue '+nf(LF.comp.length)+' consulenze totali vengono da lead compilati fuori dai mesi scelti, quindi non sono fra i suoi Totali entrati. ':'')
+    +'Layla chiama dal '+lyGG(LF.dal)+': nei mesi prima ha solo i lead vecchi che ha richiamato.';
+}
 function lyGrafico(el,R){
   var g={}; R.forEach(function(x){x.n.forEach(function(d){(g[d]=g[d]||{nuovi:0,irr:0})[x.r.cl]++;});});
   var k=Object.keys(g).sort();
@@ -5889,6 +5942,10 @@ function initControls(){
     tmkMonths.sort(function(a,b){return a-b;});
     fillTmkMonths(tmkMaxM); renderTMK();
   });
+  document.getElementById("lfMesi").addEventListener("click",function(ev){
+    var b=ev.target.closest("button[data-m]"); if(!b)return; var i=+b.getAttribute("data-m"), k=lfMesi.indexOf(i);
+    if(k>=0){if(lfMesi.length>1)lfMesi.splice(k,1);}else lfMesi.push(i);   // resta sempre almeno 1 mese
+    renderLaylaFunnel();});
   // Layla: periodo e filtri dell'elenco
   document.getElementById("lyPeriodi").addEventListener("click",function(ev){
     var b=ev.target.closest("button[data-p]"); if(!b)return; lyPer=b.getAttribute("data-p"); renderLayla();});
@@ -5950,6 +6007,7 @@ function initControls(){
       if(currentTab==="tmk")renderTMK();
       if(currentTab==="layla")ensureLayla();
       if(currentTab==="laylanat")ensureLaylaNat();
+      if(currentTab==="laylafunnel")ensureLaylaFunnel();
       if(currentTab==="vinti"){fillWonMonths();ensureWonMonth();}
       if(currentTab==="campagne"){ensureCampOpts();ensureUtmMonths();}
       if(currentTab==="confronto")renderConfronto();
@@ -6478,7 +6536,7 @@ async function doRefreshAPI(){
     if(dS)dS.max=LAST_DAY; if(dE)dE.max=LAST_DAY;
     if(!rangeCustom){rangeStart=monthStart(CUR_MONTH);rangeEnd=LAST_DAY;if(dS)dS.value=rangeStart;if(dE)dE.value=rangeEnd;}
     else if(rangeEnd>LAST_DAY){rangeEnd=LAST_DAY;if(dE)dE.value=LAST_DAY;}
-    lastUpdate=new Date(); updBadge(); wonCache={}; campCache={}; utmCache={}; renderAll(); LY=null; LN=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="laylanat")ensureLaylaNat(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} saveSnapshot();
+    lastUpdate=new Date(); updBadge(); wonCache={}; campCache={}; utmCache={}; renderAll(); LY=null; LN=null; LF=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="laylanat")ensureLaylaNat(); if(currentTab==="laylafunnel")ensureLaylaFunnel(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} saveSnapshot();
     rstatus("Aggiornato: "+fmtDT(lastUpdate)+advErrI,"ok");
   }catch(e){rstatus("Dati live non disponibili in questa vista.","err");}
   finally{refreshing=false; if(icon)icon.className=""; if(btn)btn.disabled=false; setBar(null);}
@@ -6834,7 +6892,7 @@ async function doRefreshUnified(scope){
     }
 
     // re-render di sicurezza: aggiorna TUTTE le viste della sezione aggiornata (tutti i tab)
-    if(doI){ wonCache={}; campCache={}; utmCache={}; renderAll(); renderChart(); LY=null; LN=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="laylanat")ensureLaylaNat(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} }
+    if(doI){ wonCache={}; campCache={}; utmCache={}; renderAll(); renderChart(); LY=null; LN=null; LF=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="laylanat")ensureLaylaNat(); if(currentTab==="laylafunnel")ensureLaylaFunnel(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} }
     if(doR){ renderRF(); renderRFAndamento(); renderRFOrders(); renderRFSorgenti(); renderRFAdv(); renderRFOperatori(); renderRFActive(); }
     lastUpdate=now; updBadge(); if(doI)saveSnapshot(); if(doR)rfPersist(); topVis(currentTab);
     var okmsg;

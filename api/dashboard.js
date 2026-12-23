@@ -467,7 +467,7 @@ function lyOwnerAl(storia, t, attuale){
 async function laylaDati(ctx){
   const calls = await soql(ctx, `SELECT WhoId, CreatedDate FROM Task WHERE Subject IN (${LY_OGG}) AND CreatedDate>=${LY_DAL} AND WhoId!=null ORDER BY CreatedDate`);
   const who = [...new Set(calls.map(c=>c.WhoId))];
-  const F = 'Id, Name, Company, CreatedDate, LeadSource, Status, Scartato_Substage__c, Owner.Name, Note_Primo_Contatto__c, ConvertedContactId, ConvertedOpportunityId, ConvertedOpportunity.StageName, ConvertedOpportunity.Amount, ConvertedOpportunity.CreatedDate, ConvertedOpportunity.CreatedBy.Name';
+  const F = 'Id, Name, Company, CreatedDate, Data_Compilazione_Questionario__c, LeadSource, Status, Scartato_Substage__c, Owner.Name, Note_Primo_Contatto__c, ConvertedContactId, ConvertedOpportunityId, ConvertedOpportunity.StageName, ConvertedOpportunity.Amount, ConvertedOpportunity.CreatedDate, ConvertedOpportunity.CreatedBy.Name';
   // quando il lead si converte, Salesforce sposta le sue attivita' sul contatto
   const lead = await lyIn(ctx, who.filter(x=>x.startsWith('00Q')), c=>`SELECT ${F} FROM Lead WHERE Id IN (${c})`);
   const conv = await lyIn(ctx, who.filter(x=>x.startsWith('003')), c=>`SELECT ${F} FROM Lead WHERE ConvertedContactId IN (${c}) ORDER BY CreatedDate`);
@@ -491,6 +491,7 @@ async function laylaDati(ctx){
     const esito = app ? 'app' : l.Status==='Convertito' ? 'altri' : l.Status==='Chiuso - Scartato' ? 'scartato' : 'aperto';
     righe.push({ id:l.Id, nome:l.Name||'', az:l.Company||'', src:l.LeadSource||'', cl:nuovo?'nuovi':'irr', esito,
       risp: app || lyHaParlato(l.Note_Primo_Contatto__c),
+      comp: String(l.Data_Compilazione_Questionario__c||'').slice(0,7),
       motivo: esito==='scartato' ? (l.Scartato_Substage__c||'') : '',
       opp: app ? { id:l.ConvertedOpportunityId, st:o.StageName||'', amt:o.Amount==null?null:+o.Amount } : null,
       chiamate });
@@ -508,6 +509,50 @@ async function laylaDati(ctx){
    Escono solo totali, nessun nome di lead. */
 const LN_OP = 'Natascia Panteca';
 const LN_PRIMA = '2026-09-01T00:00:00Z';
+/* ---------- Full Funnel Layla / Natascia ----------
+   Le stesse otto voci del General (VW), quindi il totale DEVE coincidere col Real del Pivot.
+   Ogni record sta in una colonna sola:
+   - lead: di Layla se l'ha chiamato lei (salvo quelli poi convertiti da un operatore), altrimenti
+     dell'intestatario; chi non e' Natascia finisce in "altri";
+   - opportunity: di chi l'ha creata, cioe' di chi ha fissato la consulenza. Quelle create dai
+     sales senza passare dal telemarketing sono "altri".
+   I mesi sono quelli del General: compilazione per i lead, CloseDate per le opportunity. */
+async function laylaFunnelDati(ctx){
+  const ly = await laylaDati(ctx);
+  const CL = ['nuovi','irr'];
+  const ids = { lead:{}, opp:{} };
+  CL.forEach(k=>{
+    ids.lead[k] = ly.righe.filter(r=>r.cl===k && r.esito!=='altri').map(r=>r.id);
+    ids.opp[k]  = ly.righe.filter(r=>r.cl===k && r.opp).map(r=>r.opp.id);
+  });
+  const vuoto = ()=>({ nat:Array(12).fill(0), nuovi:Array(12).fill(0), irr:Array(12).fill(0), altri:Array(12).fill(0) });
+  const voci = VW.map(vuoto), venduto = vuoto();
+  const query = (i,filtro)=>{
+    const lead = VW[i].o==='Lead', chi = lead?'Owner.Name':'CreatedBy.Name', g = lead?CM:CMC;
+    return `SELECT ${chi} chi,${g} m,COUNT(Id) t${VW[i].won?',SUM(Amount) a':''} FROM ${lead?'Lead':'Opportunity'} WHERE ${VW[i].w}${VW[i].extra}${filtro} GROUP BY ${chi},${g}`;
+  };
+  const pezzi = (a)=>{ const o=[]; for(let j=0;j<a.length;j+=100) o.push(a.slice(j,j+100)); return o; };
+  const lavori = [];
+  VW.forEach((v,i)=>{
+    // chi = null: il totale, per intestatario. Altrimenti si sposta da li' alla colonna di Layla
+    lavori.push({ i, chi:null, q:query(i,'') });
+    CL.forEach(k=>pezzi(ids[v.o==='Lead'?'lead':'opp'][k]).forEach(c=>
+      lavori.push({ i, chi:k, q:query(i,` AND Id IN (${c.map(x=>`'${x}'`).join(',')})`) })));
+  });
+  // pochi alla volta, per non aprire una trentina di richieste insieme verso Salesforce
+  for(let j=0;j<lavori.length;j+=8){
+    const ris = await Promise.all(lavori.slice(j,j+8).map(l=>soql(ctx,l.q)));
+    ris.forEach((recs,n)=>{ const { i, chi } = lavori[j+n];
+      recs.forEach(r=>{ const m=(+r.m)-1; if(!(m>=0&&m<12)) return;
+        const base = r.chi===LN_OP ? 'nat' : 'altri', t=+r.t||0, a=+r.a||0;
+        if(!chi){ voci[i][base][m]+=t; if(VW[i].won) venduto[base][m]+=a; }
+        else { voci[i][base][m]-=t; voci[i][chi][m]+=t; if(VW[i].won){ venduto[base][m]-=a; venduto[chi][m]+=a; } }
+      }); });
+  }
+  // mese di compilazione dei lead che Layla ha portato a consulenza: spesso e' precedente
+  const comp = ly.righe.filter(r=>r.opp).map(r=>r.comp);
+  return { anno:YEAR, dal:ly.dal, voci, venduto, comp };
+}
 const LN_NO_CONTATTO = /^(IRRINTRACCIABILE|NUMERO INESISTENTE|BLOCCATO SPAM)/i;   // scarti senza aver parlato con nessuno
 const lnFase = (st)=> /^Chiuso - (Vinto|Pending)/.test(st||'') ? 'vinte' : /^Chiuso/.test(st||'') ? 'perse' : 'aperte';
 const lnVuoto = ()=>({ lead:0, risp:0, app:0, aperte:0, perse:0, vinte:0, lavorazione:0, scartati:0, altri:0 });
@@ -841,6 +886,12 @@ export default async function handler(req, res){
     // vista "layla": chiamate dell'agente vocale, un record per lead con le sue chiamate
     if((req.query.view||'')==='layla'){
       res.status(200).json(await laylaDati(ctx));
+      return;
+    }
+
+    // vista "laylafunnel": il funnel General diviso per chi ha gestito la fase TMK, mese per mese
+    if((req.query.view||'')==='laylafunnel'){
+      res.status(200).json(await laylaFunnelDati(ctx));
       return;
     }
 
