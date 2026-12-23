@@ -608,6 +608,18 @@ export default async function handler(req, res){
       try{ adv = await getAdSpendCessione(YEAR); }
       catch(_e){ adv = { speso:null, campagne:[], errors:{ tutti:String(_e && _e.message || _e) } }; }
       if(adv.speso) voci.unshift({ v:'Budget ADV speso', data:adv.speso, eur:true, adv:true });
+      /* La stessa spesa divisa per account di provenienza. Serve a valle: quando il venduto per
+         cessione esce dal fatturato di IREC e di RF, deve uscire anche la spesa che l'ha
+         prodotta, altrimenti MER e ROAS perdono i ricavi e si tengono i costi, e quel numero
+         non vuol dire piu' niente. La divisione la fa la fonte della campagna, non il nome:
+         le campagne cessione girano dentro gli account di IREC e dentro quelli di RF. */
+      const cent = (x)=> Math.round((x||0)*100)/100;
+      const advBu = { irec:new Array(12).fill(0), rf:new Array(12).fill(0) };
+      let advBuVuoto = true;
+      (adv.campagne||[]).forEach((c)=>{
+        const dove = /-rf$/.test(c.fonte) ? 'rf' : 'irec';
+        (c.mesi||[]).forEach((v,i)=>{ if(v){ advBu[dove][i] += v; advBuVuoto = false; } });
+      });
       /* Sorgenti e campagne intercettate: non sono un di piu', sono il controllo del filtro.
          Se una di queste righe e' una concessionaria, il filtro sta prendendo troppo e si vede
          qui, invece che dentro un totale. Se falliscono, la pagina resta: si perde il controllo
@@ -632,7 +644,8 @@ export default async function handler(req, res){
       }catch(_e){ campagne=[]; }
 
       res.status(200).json({ year:YEAR, curMonth:curM, voci, vintiSf, fonti, campagne,
-        advCampagne: adv.campagne, advErr: Object.keys(adv.errors).length ? adv.errors : null });
+        advCampagne: adv.campagne, advErr: Object.keys(adv.errors).length ? adv.errors : null,
+        advBu: advBuVuoto ? null : { irec: advBu.irec.map(cent), rf: advBu.rf.map(cent) } });
       return;
     }
 
