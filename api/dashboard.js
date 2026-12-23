@@ -498,6 +498,61 @@ async function laylaDati(ctx){
   return { dal:LY_DAL.slice(0,10), base:ctx.instance, test, orfane, righe };
 }
 
+/* ---------- Layla vs Natascia ----------
+   Le telefonate dell'operatrice non sono in Salesforce, quindi il confronto si fa sui LEAD
+   LAVORATI, che lo storico dello stato registra per entrambe:
+   - nuovi: per l'operatrice il passaggio Nuovo -> Attivo - Working fatto da lei;
+   - irrintracciabili: un lead gia' scartato che lei riapre. Lo storico non dice il motivo dello
+     scarto di allora (riaprendo si cancella), percio' qui dentro ci sono scarti di ogni tipo.
+   Due periodi: lo stesso di Layla (dalla sua prima chiamata in quel cluster) e quello prima.
+   Escono solo totali, nessun nome di lead. */
+const LN_OP = 'Natascia Panteca';
+const LN_PRIMA = '2026-09-01T00:00:00Z';
+const LN_NO_CONTATTO = /^(IRRINTRACCIABILE|NUMERO INESISTENTE|BLOCCATO SPAM)/i;   // scarti senza aver parlato con nessuno
+const lnFase = (st)=> /^Chiuso - (Vinto|Pending)/.test(st||'') ? 'vinte' : /^Chiuso/.test(st||'') ? 'perse' : 'aperte';
+const lnVuoto = ()=>({ lead:0, risp:0, app:0, aperte:0, perse:0, vinte:0, lavorazione:0, scartati:0, altri:0 });
+function lnSomma(t, x){
+  t.lead++; if(x.risp) t.risp++;
+  if(x.esito==='app'){ t.app++; t[lnFase(x.st)]++; }
+  else t[{ aperto:'lavorazione', scartato:'scartati', altri:'altri' }[x.esito]]++;
+  return t;
+}
+async function laylaNatDati(ctx){
+  const [ly, storia] = await Promise.all([ laylaDati(ctx), soql(ctx,
+    `SELECT LeadId, CreatedDate, OldValue, NewValue, Lead.Name, Lead.Status, Lead.Scartato_Substage__c, `
+    +`Lead.ConvertedOpportunity.StageName, Lead.ConvertedOpportunity.CreatedDate, Lead.ConvertedOpportunity.CreatedBy.Name `
+    +`FROM LeadHistory WHERE Field='Status' AND Lead.RecordType.DeveloperName='IREC' AND CreatedBy.Name='${LN_OP}' `
+    +`AND CreatedDate>=${LN_PRIMA} ORDER BY CreatedDate`) ]);
+  const chiamato = {}; ly.righe.forEach(r=>{ chiamato[r.id]=Date.parse(r.chiamate[0]); });
+  const out = { prima:LN_PRIMA.slice(0,10) };
+  for(const cl of ['nuovi','irr']){
+    const righe = ly.righe.filter(r=>r.cl===cl);
+    // da mezzanotte (UTC) del giorno della prima chiamata di Layla in questo cluster
+    const dal = righe.length ? righe.map(r=>r.chiamate[0]).sort()[0].slice(0,10) : LY_DAL.slice(0,10);
+    const t0 = Date.parse(dal+'T00:00:00Z');
+    const g = { dal, layla:lnVuoto(), stesso:lnVuoto(), prima:lnVuoto(), gia:0 };
+    righe.forEach(r=>lnSomma(g.layla, { esito:r.esito, risp:r.risp, st:r.opp&&r.opp.st }));
+    const visti = { stesso:new Set(), prima:new Set() };
+    storia.forEach(h=>{
+      const ok = cl==='nuovi' ? (h.OldValue==='Nuovo' && h.NewValue==='Attivo - Working')
+                              : (h.OldValue==='Chiuso - Scartato' && h.NewValue==='Attivo - Working');
+      const l = h.Lead; if(!ok || !l || LY_TEST.test(l.Name||'')) return;
+      const t = Date.parse(h.CreatedDate), k = t>=t0 ? 'stesso' : 'prima';
+      if(visti[k].has(h.LeadId)) return; visti[k].add(h.LeadId);
+      const tl = chiamato[h.LeadId];
+      if(cl==='irr' && tl && tl<t){ g.gia++; return; }       // l'aveva gia' chiamato Layla: non e' un recupero dell'operatrice
+      const o = l.ConvertedOpportunity;
+      const app = !!(o && o.CreatedBy && o.CreatedBy.Name===LN_OP && Date.parse(o.CreatedDate)>=t-60000);
+      const passato = !!(tl && tl>=t);                       // poi e' andato a Layla: per lei si era chiuso senza contatto
+      const motivo = l.Scartato_Substage__c||'';
+      const esito = passato ? 'scartato' : app ? 'app' : l.Status==='Convertito' ? 'altri' : l.Status==='Chiuso - Scartato' ? 'scartato' : 'aperto';
+      lnSomma(g[k], { esito, st:o&&o.StageName, risp: esito==='app' || (esito==='scartato' && !passato && !!motivo && !LN_NO_CONTATTO.test(motivo)) });
+    });
+    out[cl]=g;
+  }
+  return out;
+}
+
 /* ---- Chiusi Vinti: split "di cui Nuovi" / "di cui Upsell" + breakdown sorgente/operatore ----
    Stessa regola del client (index.html, doRefreshUnified): un cliente e' NUOVO nel mese m se il suo
    PRIMO chiuso-vinto in assoluto cade in m (dedup per AccountId, esclusi i gia'-clienti di mesi/anni
@@ -773,6 +828,12 @@ export default async function handler(req, res){
     // vista "layla": chiamate dell'agente vocale, un record per lead con le sue chiamate
     if((req.query.view||'')==='layla'){
       res.status(200).json(await laylaDati(ctx));
+      return;
+    }
+
+    // vista "laylanat": Layla e Natascia a confronto, solo totali
+    if((req.query.view||'')==='laylanat'){
+      res.status(200).json(await laylaNatDati(ctx));
       return;
     }
 

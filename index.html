@@ -366,6 +366,7 @@
     <div class="tabgroup" data-macro="tmk">
       <button role="tab" aria-selected="false" data-tab="tmk">Operatori TMK</button>
       <button role="tab" aria-selected="false" data-tab="layla">Chiamate Layla</button>
+      <button role="tab" aria-selected="false" data-tab="laylanat">Layla vs Natascia</button>
     </div>
     <div class="tabgroup" data-macro="sales">
       <button role="tab" aria-selected="false" data-tab="reopen">Reopen</button>
@@ -471,6 +472,20 @@
         </div>
       </div>
       <div class="card-b scroll"><table id="lyLead"></table></div>
+    </div>
+  </section>
+
+  <!-- ============ LAYLA VS NATASCIA ============ -->
+  <section class="panel" id="panel-laylanat">
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-h"><h2>Nuovi &mdash; Layla e Natascia</h2><span class="hint" id="lnHNuovi"></span></div>
+      <div class="card-b scroll"><table id="lnNuovi"></table></div>
+      <p class="hint" id="lnNNuovi" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Irrintracciabili &mdash; Layla e Natascia</h2><span class="hint" id="lnHIrr"></span></div>
+      <div class="card-b scroll"><table id="lnIrr"></table></div>
+      <p class="hint" id="lnNIrr" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
     </div>
   </section>
 
@@ -3192,6 +3207,53 @@ function renderLayla(){
     +'</tbody>';
   lyGrafico(altri[0],R); lyElenco(R);
 }
+/* Layla vs Natascia: due tabelle di soli totali, da /api/dashboard?view=laylanat */
+var LN=null, LN_ERR="", LN_INCORSO=false;
+async function ensureLaylaNat(){
+  if(LN||LN_INCORSO){renderLaylaNat();return;}
+  LN_INCORSO=true; LN_ERR=""; renderLaylaNat();
+  try{
+    var r=await fetch("api/dashboard?view=laylanat",{headers:{Accept:"application/json"}});
+    var d=await r.json().catch(function(){return null;});
+    if(!r.ok||!d||!d.nuovi||!d.irr)throw new Error((d&&d.error)||("HTTP "+r.status));
+    LN=d;
+  }catch(e){LN_ERR=String(e&&e.message||e);}
+  LN_INCORSO=false; renderLaylaNat();
+}
+function renderLaylaNat(){
+  function $(i){return document.getElementById(i);}
+  if(!$("lnNuovi"))return;
+  if(!LN){
+    ["lnHNuovi","lnNNuovi","lnHIrr","lnNIrr"].forEach(function(i){$(i).innerHTML="";});
+    ["lnNuovi","lnIrr"].forEach(function(i){$(i).innerHTML='<tbody><tr><td class="voce muted">'+(LN_ERR?"Dati non disponibili: "+esc(LN_ERR):"Caricamento da Salesforce&hellip;")+'</td></tr></tbody>';});
+    return;
+  }
+  function perc(n,d){return d?(n/d*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":"&mdash;";}
+  function ieri(g){var d=new Date(g+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return lyGG(d.toISOString().slice(0,10));}
+  function tab(g,lavorati){
+    var col=[g.layla,g.stesso,g.prima];
+    function riga(n,f,sub,sep){return '<tr'+(sep?' class="sep"':'')+(sub?' style="font-style:italic"':'')+'><td class="voce">'+(sub?'<span class="muted">&middot; </span>':'')+n+'</td>'
+      +col.map(function(c,i){return '<td class="tnum'+(i===2?' muted':'')+'">'+f(c)+'</td>';}).join("")+'</tr>';}
+    function num(k){return function(c){return nf(c[k]);};}
+    function su(k,d){return function(c){return perc(c[k],c[d]);};}
+    return '<thead><tr><th class="voce">Performance</th><th>Layla<br>dal '+lyGG(g.dal)+'</th><th>Natascia<br>dal '+lyGG(g.dal)+'</th><th>Natascia prima<br>'+lyGG(LN.prima)+' &ndash; '+ieri(g.dal)+'</th></tr></thead><tbody>'
+      +riga(lavorati,num("lead"))
+      +riga("Hanno risposto",num("risp"),false,true)+riga("% sui lead lavorati",su("risp","lead"),true)
+      +riga("Consulenze fissate",num("app"),false,true)+riga("% sui lead lavorati",su("app","lead"),true)+riga("% su chi ha risposto",su("app","risp"),true)
+      +riga("Consulenze ancora aperte",num("aperte"),true)+riga("Consulenze perse",num("perse"),true)+riga("Consulenze vinte",num("vinte"),true)
+      +riga("Ancora in lavorazione",num("lavorazione"),false,true)+riga("Scartati",num("scartati"))+riga("Convertiti da altri",num("altri"))
+      +'</tbody>';
+  }
+  $("lnNuovi").innerHTML=tab(LN.nuovi,"Lead nuovi lavorati"); $("lnIrr").innerHTML=tab(LN.irr,"Lead richiamati o ripresi");
+  $("lnHNuovi").textContent=$("lnHIrr").textContent="Esiti di oggi in Salesforce";
+  var pochi=function(c){return c.lead<30;};
+  $("lnNNuovi").innerHTML='<b>Layla</b>: lead intestati a <code>Marketing Irec</code> alla prima chiamata. <b>Natascia</b>: lead che ha portato da Nuovo ad Attivo - Working. '
+    +'La seconda colonna copre gli stessi giorni di Layla, la terza il periodo precedente. '
+    +'<b>Hanno risposto</b> &egrave; una stima per difetto: per Natascia si ricava dall&rsquo;esito (consulenza, o scarto con un motivo diverso da irrintracciabile, numero inesistente e bloccato spam), per Layla dalla nota dell&rsquo;ultima chiamata. I lead ancora in lavorazione di Natascia non sono contati fra chi ha risposto.'
+    +(pochi(LN.nuovi.layla)?' <b>Layla ha solo '+nf(LN.nuovi.layla.lead)+' lead nuovi: le percentuali sono ancora poco indicative.</b>':'');
+  $("lnNIrr").innerHTML='<b>Il confronto qui &egrave; indicativo, i due gruppi non sono uguali.</b> Layla richiama a tappeto i lead che non avevano mai risposto. Per Natascia ci sono solo i lead gi&agrave; scartati che ha riaperto, per qualunque motivo di scarto, perch&eacute; Salesforce non conserva quello di allora. Se ne ha richiamato uno senza riaprirlo, qui non si vede. '
+    +(LN.irr.gia?'Esclusi '+nf(LN.irr.gia)+' lead riaperti da Natascia dopo una chiamata di Layla.':'');
+}
 function lyGrafico(el,R){
   var g={}; R.forEach(function(x){x.n.forEach(function(d){(g[d]=g[d]||{nuovi:0,irr:0})[x.r.cl]++;});});
   var k=Object.keys(g).sort();
@@ -5735,6 +5797,7 @@ function initControls(){
       if(currentTab==="operatori")renderOperators();
       if(currentTab==="tmk")renderTMK();
       if(currentTab==="layla")ensureLayla();
+      if(currentTab==="laylanat")ensureLaylaNat();
       if(currentTab==="vinti"){fillWonMonths();ensureWonMonth();}
       if(currentTab==="campagne"){ensureCampOpts();ensureUtmMonths();}
       if(currentTab==="confronto")renderConfronto();
@@ -6263,7 +6326,7 @@ async function doRefreshAPI(){
     if(dS)dS.max=LAST_DAY; if(dE)dE.max=LAST_DAY;
     if(!rangeCustom){rangeStart=monthStart(CUR_MONTH);rangeEnd=LAST_DAY;if(dS)dS.value=rangeStart;if(dE)dE.value=rangeEnd;}
     else if(rangeEnd>LAST_DAY){rangeEnd=LAST_DAY;if(dE)dE.value=LAST_DAY;}
-    lastUpdate=new Date(); updBadge(); wonCache={}; campCache={}; utmCache={}; renderAll(); LY=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} saveSnapshot();
+    lastUpdate=new Date(); updBadge(); wonCache={}; campCache={}; utmCache={}; renderAll(); LY=null; LN=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="laylanat")ensureLaylaNat(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} saveSnapshot();
     rstatus("Aggiornato: "+fmtDT(lastUpdate)+advErrI,"ok");
   }catch(e){rstatus("Dati live non disponibili in questa vista.","err");}
   finally{refreshing=false; if(icon)icon.className=""; if(btn)btn.disabled=false; setBar(null);}
@@ -6619,7 +6682,7 @@ async function doRefreshUnified(scope){
     }
 
     // re-render di sicurezza: aggiorna TUTTE le viste della sezione aggiornata (tutti i tab)
-    if(doI){ wonCache={}; campCache={}; utmCache={}; renderAll(); renderChart(); LY=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} }
+    if(doI){ wonCache={}; campCache={}; utmCache={}; renderAll(); renderChart(); LY=null; LN=null; if(currentTab==="layla")ensureLayla(); if(currentTab==="laylanat")ensureLaylaNat(); if(currentTab==="vinti")ensureWonMonth(); if(currentTab==="campagne"){ensureCampData();ensureUtmMonths();} }
     if(doR){ renderRF(); renderRFAndamento(); renderRFOrders(); renderRFSorgenti(); renderRFAdv(); renderRFOperatori(); renderRFActive(); }
     lastUpdate=now; updBadge(); if(doI)saveSnapshot(); if(doR)rfPersist(); topVis(currentTab);
     var okmsg;
