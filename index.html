@@ -493,7 +493,7 @@
   <!-- ============ FULL FUNNEL LAYLA / NATASCIA ============ -->
   <section class="panel" id="panel-laylafunnel">
     <div class="card">
-      <div class="card-h"><h2>Full Funnel &mdash; Layla e Natascia</h2>
+      <div class="card-h"><h2>Full Funnel &mdash; Layla e Natascia</h2><span class="hint" id="lfDal"></span>
         <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Mesi <span id="lfMesi" style="display:inline-flex;flex-wrap:wrap;gap:4px"></span></label>
       </div>
       <div class="card-b scroll"><table id="lfTab"></table></div>
@@ -3291,19 +3291,31 @@ function renderLaylaFunnel(){
   var tab=document.getElementById("lfTab"), nota=document.getElementById("lfNota"), chips=document.getElementById("lfMesi"); if(!tab)return;
   chips.innerHTML=MESI_LUNGHI.slice(0,CUR_MONTH).map(function(nm,i){var on=lfMesi.indexOf(i)>=0;
     return '<button type="button" data-m="'+i+'" aria-pressed="'+on+'" title="'+nm+(i===CUR_MONTH-1?" (in corso)":"")+'" style="font:inherit;font-size:11.5px;line-height:1;padding:5px 8px;border:1px solid;border-radius:8px;cursor:pointer;'+(on?"background:var(--accent);color:#fff;border-color:var(--accent)":"background:var(--surface);color:var(--ink);border-color:var(--border)")+'">'+nm.slice(0,3)+(i===CUR_MONTH-1?"&middot;":"")+'</button>';}).join("");
-  if(!LF){nota.innerHTML="";
+  var dal=document.getElementById("lfDal");
+  if(!LF){nota.innerHTML=dal.innerHTML="";
     tab.innerHTML='<tbody><tr><td class="voce muted">'+(LF_ERR?"Dati non disponibili: "+esc(LF_ERR):"Caricamento da Salesforce&hellip;")+'</td></tr></tbody>';return;}
   function som(a){return lfMesi.reduce(function(t,m){return t+(+a[m]||0);},0);}
   function bud(a){var ok=false,t=0;lfMesi.forEach(function(m){var x=a&&a[m];if(x!=null&&x!==""){t+=+x;ok=true;}});return ok?t:null;}
   function col(o){var n=som(o.nuovi),i=som(o.irr),nt=som(o.nat),al=som(o.altri);return {tot:n+i+nt+al,layla:n+i,nuovi:n,irr:i,nat:nt,altri:al};}
   function perc(n,d){return '<td class="tnum" style="color:var(--accent)">'+(d?(n/d*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":'<span class="muted">&mdash;</span>')+'</td>';}
   var R=LF.voci.map(col), T=R[0], V=col(LF.venduto);
-  function riga(nome,b,c,f,pc,sep){
-    function td(v,mut){return '<td class="tnum'+(mut?' muted':'')+'">'+f(v)+'</td>';}
+  function riga(nome,b,c,f,pc,sep,liv){   // liv: 1 = "di cui", 2 = dettaglio del "di cui"
+    function td(v,mut){return '<td class="tnum'+(mut||liv?' muted':'')+'">'+f(v)+'</td>';}
     function p(k){return pc?perc(c[k],T[k]):'<td class="tnum muted">&mdash;</td>';}
-    return '<tr'+(sep?' class="sep"':'')+'><td class="voce">'+nome+'</td>'+td(b,1)+td(c.tot)+p("tot")+td(c.layla)+p("layla")+td(c.nuovi,1)+td(c.irr,1)+td(c.nat)+p("nat")+td(c.altri,1)+'</tr>';}
-  tab.innerHTML='<thead><tr><th class="voce">Voce funnel</th><th>Budget</th><th>Real</th><th>% Real</th><th>Layla</th><th>% Layla</th><th>di cui<br>nuovi</th><th>di cui<br>irrintr.</th><th>Natascia</th><th>% Natascia</th><th>Altri</th></tr></thead><tbody>'
-    +REAL.general.map(function(r,i){return riga(i===7?"Chiusi Vinti TOT":r.voce,bud(BUDGET.general[r.voce]),R[i],nf,true);}).join("")
+    return '<tr'+(sep?' class="sep"':'')+'><td class="voce"'+(liv?' style="padding-left:'+(12+18*liv)+'px;font-weight:400;font-style:italic;color:var(--muted)"':'')+'>'+(liv?'&#8226; ':'')+nome+'</td>'+td(b,1)+td(c.tot)+p("tot")+td(c.layla)+p("layla")+td(c.nuovi,1)+td(c.irr,1)+td(c.nat)+p("nat")+td(c.altri,1)+'</tr>';}
+  // le righe "di cui" del Pivot: stesse definizioni; per loro il budget non esiste
+  var S={}; ["nuovi","aw","irD","irN"].forEach(function(k){S[k]=col(LF.sotto[k]);});
+  function comb(f){var o={};Object.keys(T).forEach(function(k){o[k]=f(k);});return o;}
+  function sotto(i){
+    if(i===2)return riga("di cui Irraggiungibili",null,comb(function(k){return S.irD[k]+S.irN[k];}),nf,true,false,1)
+      +riga("non ha mai risposto",null,S.irN,nf,true,false,2)+riga("dati non corretti",null,S.irD,nf,true,false,2);
+    if(i===3)return riga("di cui Nuovi",null,S.nuovi,nf,true,false,1)+riga("di cui Attivo Working",null,S.aw,nf,true,false,1)
+      +riga("di cui Contattati (contatto riuscito)",null,comb(function(k){return R[3][k]-S.nuovi[k]-S.aw[k];}),nf,true,false,1);
+    return "";
+  }
+  dal.innerHTML='Layla attiva dal <b>'+lyGG(LF.dal)+'/'+LF.dal.slice(0,4)+'</b> (fino al 20/12 si chiamava Sofia)';
+  tab.innerHTML='<thead><tr><th class="voce">Voce funnel</th><th>Budget</th><th>Real</th><th>% Real</th><th>Layla<br>dal '+lyGG(LF.dal)+'</th><th>% Layla</th><th>di cui<br>nuovi</th><th>di cui<br>irrintr.</th><th>Natascia</th><th>% Natascia</th><th>Altri</th></tr></thead><tbody>'
+    +REAL.general.map(function(r,i){return riga(i===7?"Chiusi Vinti TOT":r.voce,bud(BUDGET.general[r.voce]),R[i],nf,true)+sotto(i);}).join("")
     +riga('Venduto <span class="muted" style="font-size:11px">&middot; &euro;</span>',bud(VENDUTO_BUD),V,eur,false,true)+'</tbody>';
   // consulenze di Layla nate da lead compilati fuori dai mesi scelti
   var dentro={}; lfMesi.forEach(function(m){dentro[LF.anno+"-"+pad2(m+1)]=1;});
@@ -3313,7 +3325,8 @@ function renderLaylaFunnel(){
     +'<b>Da MQL in gi&ugrave;</b>: di chi ha fissato la consulenza. <b>Altri</b>: lead di altri operatori e trattative create direttamente dai sales. '
     +'I lead contano nel mese di compilazione, le trattative in quello di chiusura prevista. '
     +(R[4].layla&&fuori?'<b>Attenzione alle % di Layla da MQL in gi&ugrave;:</b> '+nf(fuori)+' delle sue '+nf(LF.comp.length)+' consulenze totali vengono da lead compilati fuori dai mesi scelti, quindi non sono fra i suoi Totali entrati. ':'')
-    +'Layla chiama dal '+lyGG(LF.dal)+': nei mesi prima ha solo i lead vecchi che ha richiamato.';
+    +'<b>Irraggiungibili</b>: lead in target che non hanno mai risposto o con dati non corretti. &Egrave; lo stato di oggi, quindi &egrave; diverso dalla colonna <b>di cui irrintr.</b>, che indica i lead gi&agrave; senza risposta quando Layla li ha presi. '
+    +'Layla &egrave; attiva dal '+lyGG(LF.dal)+', compreso il periodo in cui si chiamava Sofia: nei mesi prima ha solo i lead vecchi che ha richiamato.';
 }
 function lyGrafico(el,R){
   var g={}; R.forEach(function(x){x.n.forEach(function(d){(g[d]=g[d]||{nuovi:0,irr:0})[x.r.cl]++;});});
