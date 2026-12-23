@@ -1255,7 +1255,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
         <ul class="taxbul">
           <li><b>Cessione non &egrave; una terza business unit.</b> Si vende dentro IREC e dentro RF, e la singola trattativa si imputa all&rsquo;una o all&rsquo;altra <b>caso per caso</b>, nella tab <b>Trattative</b>.</li>
           <li><b>Questi lead sono contati anche dentro IREC</b>, e le due tabelle <b>non vanno sommate</b>. &Egrave; una lente sopra gli stessi lead, non un binario separato.</li>
-          <li><b>I lead no, i soldi s&igrave;.</b> Al contrario di Incassi Intelligenti, Cessione <b>non viene tolta dal funnel</b> IREC: i contatti restano contati dove sono. Il <b>venduto</b> invece <b>esce</b>, dal Venduto di IREC e dal Totale Fatturato di RF, perch&eacute; le cessioni si leggono qui e non dentro il fatturato di prodotto. Il lordo resta scritto sopra la sottrazione, cos&igrave; il conto si verifica.</li>
+          <li><b>I lead no, i soldi s&igrave;.</b> Al contrario di Incassi Intelligenti, Cessione <b>non viene tolta dal funnel</b> IREC: i contatti restano contati dove sono. Il <b>venduto</b> invece <b>esce</b>, dal Venduto di IREC e dal Totale Fatturato di RF, perch&eacute; le cessioni si leggono qui e non dentro il fatturato di prodotto. Il totale resta scritto sopra la sottrazione, cos&igrave; il conto si verifica.</li>
           <li><b>Le voci del funnel sono le stesse del funnel IREC</b>, riusate con gli stessi criteri: un funnel che contasse a modo suo non si potrebbe confrontare con niente.</li>
         </ul>
 
@@ -1303,7 +1303,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
           <tr><td class="voce">di cui da LEAD<br><span class="muted" style="font-weight:400">di cui da IREC</span></td><td>Foglio commerciale &middot; blocco di appartenenza</td><td>Il foglio ha due blocchi: <b>Da LEAD</b> (arrivati dalla <b>pubblicit&agrave;</b>) e <b>Da IREC</b> (erano <b>gi&agrave; clienti</b>). Le due righe sommate fanno il <b>Venduto</b>. Servono a separare il fatturato che l&rsquo;ADV ha prodotto da quello che avremmo avuto comunque.</td></tr>
           <tr><td class="voce">ROAS &middot; venduto da LEAD / spesa ADV</td><td>&mdash;</td><td>Solo il <b>venduto da LEAD</b> diviso la <b>spesa ADV</b> dello stesso mese, in percentuale come il MER di RF. Il <b>totale dell&rsquo;anno non &egrave; la somma dei dodici mesi</b> ma <b>venduto totale diviso spesa totale</b>: sommare percentuali non vuol dire niente. Un mese con spesa e <b>senza</b> vendite d&agrave; <b>0%</b>, che &egrave; un&rsquo;informazione; un mese <b>senza spesa</b> d&agrave; <b>&mdash;</b>, perch&eacute; dividere per zero no.</td></tr>
           <tr><td class="voce">Business unit</td><td>&mdash; &middot; scelta a mano</td><td>Chi si prende la trattativa lo decidi tu riga per riga nella tab <b>Trattative</b>: <b>IREC</b>, <b>RF</b> oppure <b>Entrambe</b>. &Egrave; una <b>decisione</b>, non un dato del foglio, ed &egrave; <b>condivisa</b>: la vede chiunque apra la dashboard. Da l&igrave; alimenta la <b>sottrazione</b> nelle dashboard IREC e RF. Per decidere c&rsquo;&egrave; accanto la colonna <b>Prodotti</b>, che viene da <b>prodotti acquistati con cessioni</b> del foglio. &middot; Con <b>Entrambe</b> l&rsquo;importo viene <b>spaccato leggendo le cifre scritte in quella colonna</b>: <i>wallet</i>, <i>Partner Program</i> e <i>prepagato</i> vanno a <b>RF</b>, le <i>negoziazioni assistite</i> a <b>IREC</b>. La lettura capisce anche i moltiplicatori (&ldquo;due negoziazioni assistite a 180 l&rsquo;una&rdquo; fa 360, &ldquo;2 wallet da 500&euro;&rdquo; fa 1.000). &middot; <b>Vale solo se la somma dei pezzi fa esattamente l&rsquo;importo della riga:</b> se non torna, o se un prodotto non &egrave; riconosciuto, la riga <b>non viene spaccata n&eacute; sottratta</b> da nessuna delle due, e compare negli avvisi sotto la tabella col motivo preciso. Dividere i soldi a sentimento &egrave; peggio che non dividerli.</td></tr>
-          <tr><td class="voce">meno cessioni <span class="muted" style="font-weight:400">(in IREC e RF)</span></td><td>Foglio commerciale &times; business unit</td><td>Il venduto per cessione <b>esce</b> dal fatturato di prodotto: in IREC dal <b>Venduto</b>, in RF dal <b>Totale Fatturato</b>. Le cessioni si leggono nella tab Cessione, non dentro i numeri di IREC e RF. Il <b>lordo resta scritto sopra</b> e la sottrazione ha la sua riga, cos&igrave; il conto si rif&agrave; a occhio e nessun totale cala senza che si veda da dove. &middot; <b>Il conteggio degli ordini no:</b> in RF resta un <i>di cui</i>, si sottrae solo l&rsquo;importo. &middot; <b>Tutti i KPI sono calcolati sul netto</b>, non solo il totale: MER TOT, ROAS, AOV e % gestito in RF, ROAS e AOV year-to-date in IREC. &middot; <b>E al netto &egrave; anche la spesa ADV</b>: le campagne con &ldquo;cession&rdquo; nel nome che girano negli account Meta e Google di quella business unit escono dal denominatore insieme ai loro ricavi, perch&eacute; togliere gli incassi tenendo i costi non abbassa un rapporto, lo falsa. In tabella la sottrazione ha la sua riga anche sull&rsquo;investimento ads, cos&igrave; il MER si rif&agrave; a mano. &middot; <b>Un&rsquo;eccezione dichiarata:</b> il <b>MER no Partner</b> ha il denominatore al netto ma il numeratore lordo. Il grosso delle cessioni &egrave; Partner Program, che da <i>(Online+Offline)</i> &egrave; gi&agrave; escluso, e di quante finiscano in Offline invece che in Partner la dashboard non ha il dettaglio: toglierne un pezzo a occhio sarebbe un numero inventato. &middot; <b>Non si sottrae</b> quello che nei totali non c&rsquo;era: le righe <i>Non ancora creata</i> in Salesforce non esistono, e quelle <b>senza business unit</b> non sono di nessuno. Se la sottrazione dovesse <b>superare il lordo</b> compare un avviso in rosso, perch&eacute; vorrebbe dire che quelle cessioni in quel totale non erano mai entrate.</td></tr>
+          <tr><td class="voce">meno cessioni <span class="muted" style="font-weight:400">(in IREC e RF)</span></td><td>Foglio commerciale &times; business unit</td><td>Il venduto per cessione <b>esce</b> dal fatturato di prodotto: in IREC dal <b>Venduto</b>, in RF dal <b>Totale Fatturato</b>. Le cessioni si leggono nella tab Cessione, non dentro i numeri di IREC e RF. Il <b>totale resta scritto sopra</b> e la sottrazione ha la sua riga, cos&igrave; il conto si rif&agrave; a occhio e nessun totale cala senza che si veda da dove. &middot; <b>Il conteggio degli ordini no:</b> in RF resta un <i>di cui</i>, si sottrae solo l&rsquo;importo. &middot; <b>Tutti i KPI sono calcolati con le cessioni tolte</b>, non solo il totale: MER TOT, ROAS, AOV e % gestito in RF, ROAS e AOV year-to-date in IREC. &middot; <b>E tolta &egrave; anche la spesa ADV</b>: le campagne con &ldquo;cession&rdquo; nel nome che girano negli account Meta e Google di quella business unit escono dal denominatore insieme ai loro ricavi, perch&eacute; togliere gli incassi tenendo i costi non abbassa un rapporto, lo falsa. In tabella la sottrazione ha la sua riga anche sull&rsquo;investimento ads, cos&igrave; il MER si rif&agrave; a mano. &middot; <b>Un&rsquo;eccezione dichiarata:</b> il <b>MER no Partner</b> ha il denominatore con le cessioni tolte ma il numeratore intero. Il grosso delle cessioni &egrave; Partner Program, che da <i>(Online+Offline)</i> &egrave; gi&agrave; escluso, e di quante finiscano in Offline invece che in Partner la dashboard non ha il dettaglio: toglierne un pezzo a occhio sarebbe un numero inventato. &middot; <b>Non si sottrae</b> quello che nei totali non c&rsquo;era: le righe <i>Non ancora creata</i> in Salesforce non esistono, e quelle <b>senza business unit</b> non sono di nessuno. Se la sottrazione dovesse <b>superare il totale</b> compare un avviso in rosso, perch&eacute; vorrebbe dire che quelle cessioni in quel totale non erano mai entrate.</td></tr>
         </tbody>
       </table></div>
     </div>
@@ -2221,10 +2221,10 @@ function renderTiles(){
   var t=[
     {lab:"Lead entrati", val:nf(lead), sub:"Totale linea IREC", d:""},
     {lab:"MQL", val:nf(mql), sub:(mqlPct!=null?num1(mqlPct)+"% dei lead &middot; budget "+num1(PCT_BUD[4])+"%":""), d:budgetChip(mqlPct,PCT_BUD[4])},
-    {lab:"Chiusi vinti TOT"+(cessN?" netto cessioni":""), val:nf(vinti),
-     sub:(cessN?("lordo <b>"+nf(vintiL)+"</b> &minus; <b>"+nf(cessN)+"</b> cessioni"):("<b>"+nf(nuo)+"</b> nuovi"+(ups>0?" &middot; <b style=\"color:var(--accent)\">"+nf(ups)+"</b> upsell":"")))+(vinPct!=null?" &middot; "+num1(vinPct)+"% dei lead":""), d:budgetChip(vinPct,PCT_BUD[7])},
-    {lab:"Venduto"+(cessE?" netto cessioni":""), val:eur(fat),
-     sub:(cessE?("lordo "+eur(fatL)+" &minus; "+eur(cessE)):"Vinto + pending"), d:""},
+    {lab:"Chiusi vinti TOT"+(cessN?" tolte cessioni":""), val:nf(vinti),
+     sub:(cessN?("totale <b>"+nf(vintiL)+"</b> &minus; <b>"+nf(cessN)+"</b> cessioni"):("<b>"+nf(nuo)+"</b> nuovi"+(ups>0?" &middot; <b style=\"color:var(--accent)\">"+nf(ups)+"</b> upsell":"")))+(vinPct!=null?" &middot; "+num1(vinPct)+"% dei lead":""), d:budgetChip(vinPct,PCT_BUD[7])},
+    {lab:"Venduto"+(cessE?" tolte cessioni":""), val:eur(fat),
+     sub:(cessE?("totale "+eur(fatL)+" &minus; "+eur(cessE)):"Vinto + pending"), d:""},
     {lab:"Valore medio contratto", val:eur(aov), sub:"AOV = venduto / contratti"+(cessE||cessN?", cessioni fuori da entrambi":""), d:""}
   ];
   el.innerHTML=t.map(function(x){return '<div class="tile"><div class="lab">'+x.lab+'</div><div class="val tnum">'+x.val+'</div>'+(x.d?'<div class="sub" style="margin-top:3px">'+x.d+'</div>':'')+'<div class="sub">'+x.sub+'</div></div>';}).join("");
@@ -2239,9 +2239,9 @@ function renderTiles(){
       _nT.style.display="";
       _nT.innerHTML='<b>Venduto per cessione scorporato: '+eur(cessE)+'</b>'+(cessN?' e <b>'+nf(cessN)+'</b> contratt'+(cessN===1?'o':'i'):'')
         +'. Le cessioni si leggono nella tab <b>Cessione</b> e non fanno fatturato di prodotto, quindi'
-        +' <b>Chiusi vinti</b>, <b>Venduto</b> e <b>Valore medio contratto</b> qui sopra sono gi\u00e0 al netto.'
-        +' &middot; <b>Lead entrati e MQL no:</b> restano lordi, perch\u00e9 quali contatti siano poi diventati una cessione'
-        +' non \u00e8 scritto da nessuna parte. Il <b>% dei lead</b> \u00e8 quindi contratti netti su lead lordi.'
+        +' <b>Chiusi vinti</b>, <b>Venduto</b> e <b>Valore medio contratto</b> qui sopra le hanno gi\u00e0 tolte.'
+        +' &middot; <b>Lead entrati e MQL no:</b> restano interi, perch\u00e9 quali contatti siano poi diventati una cessione'
+        +' non \u00e8 scritto da nessuna parte. Il <b>% dei lead</b> \u00e8 quindi contratti tolte cessioni su lead interi.'
         +' &middot; Si tolgono solo le cessioni il cui importo stava davvero nel Venduto di IREC: quelle vendute su'
         +' un\u2019opportunity di RF escono dal fatturato di RF, non da qui.';
     } else { _nT.style.display="none"; _nT.innerHTML=""; }
@@ -2347,7 +2347,7 @@ function renderMoM(){
       /* Il netto dei contratti, come per il venduto: il lordo resta sopra e la sottrazione si
          vede, invece di un TOT che cala senza che si capisca di quanto. */
       if(_cI.tot){
-        body+='<tr><td class="voce" style="font-weight:700">Chiusi Vinti netto cessioni</td>';
+        body+='<tr><td class="voce" style="font-weight:700">Chiusi Vinti tolte cessioni</td>';
         for(var mq=0;mq<12;mq++){
           var tl=r.data[mq], tc=_cI.n[mq];
           var nq=(tl==null)?null:Math.max(0,(tl||0)-(tc||0));
@@ -2377,7 +2377,7 @@ function renderMoM(){
       for(var mc=0;mc<12;mc++){var cv=_cE.eur[mc];
         body+='<td class="tnum'+(mc===CUR_MONTH-1?' now':'')+'" style="color:var(--muted)">'+(cv==null?'<span class="muted">&mdash;</span>':('&minus;'+eur(cv)))+'</td>';}
       body+='</tr>';
-      body+='<tr><td class="voce" style="font-weight:700">Venduto netto cessioni <span class="muted" style="font-size:11px;font-weight:400">&middot; &euro;</span></td>';
+      body+='<tr><td class="voce" style="font-weight:700">Venduto tolte cessioni <span class="muted" style="font-size:11px;font-weight:400">&middot; &euro;</span></td>';
       for(var mn=0;mn<12;mn++){
         /* Senza lordo non c'e' un netto: con il Venduto ancora vuoto, togliere la cessione
            darebbe un numero negativo che si legge come una perdita invece che come "non lo
@@ -2704,10 +2704,10 @@ function renderADV(){
   var spRYn=(spRY==null)?null:Math.max(0,spRY-cessAdvY);
   var conYn=Math.max(0,conY-(_cY.tot||0));
   var tiles=[
-    {lab:"Spesa ADV budget &middot; YTD", val:eur(spBY), sub:spRY!=null?("real: "+eur(spRYn)+(cessAdvY?" netto cessioni":"")):"real da inserire"},
-    {lab:(cessY?"Venduto netto &middot; YTD":"Venduto &middot; YTD"), val:eur(cessY?fatRYn:fatRY),
-     sub:(cessY?("lordo "+eur(fatRY)+" &minus; cessioni "+eur(cessY)):("budget: "+eur(fatBY)))},
-    {lab:"ROAS budget &middot; YTD", val:(spBY&&fatBY!=null)?num1(fatBY/spBY)+"&times;":"&mdash;", sub:(spRYn&&fatRYn!=null)?("real: "+num1(fatRYn/spRYn)+"&times;"+(cessY||cessAdvY?" netto cessioni":"")):"fatt. budget / spesa budget"},
+    {lab:"Spesa ADV budget &middot; YTD", val:eur(spBY), sub:spRY!=null?("real: "+eur(spRYn)+(cessAdvY?" tolte cessioni":"")):"real da inserire"},
+    {lab:(cessY?"Venduto tolte cessioni &middot; YTD":"Venduto &middot; YTD"), val:eur(cessY?fatRYn:fatRY),
+     sub:(cessY?("totale "+eur(fatRY)+" &minus; cessioni "+eur(cessY)):("budget: "+eur(fatBY)))},
+    {lab:"ROAS budget &middot; YTD", val:(spBY&&fatBY!=null)?num1(fatBY/spBY)+"&times;":"&mdash;", sub:(spRYn&&fatRYn!=null)?("real: "+num1(fatRYn/spRYn)+"&times;"+(cessY||cessAdvY?" tolte cessioni":"")):"fatt. budget / spesa budget"},
     {lab:"CPL budget &middot; YTD", val:(spBY&&leadBY)?eur(spBY/leadBY):"&mdash;", sub:"spesa budget / lead budget"},
     {lab:"AOV real &middot; YTD", val:(conYn&&fatRYn!=null)?eur(fatRYn/conYn):"&mdash;", sub:"venduto / contratti"+(cessY?", cessioni fuori da entrambi":"")}
   ];
@@ -3837,7 +3837,7 @@ function renderRF(){
   if(cessAdvR){
     body+=line('meno ADV cessioni <span style="font-size:10px;color:var(--cess)">&#9679; campagne cessione</span>',
       {real:-cessAdvR,indent:true,noDelta:true,tip:"Spesa delle campagne con \u201ccession\u201d nel nome dentro gli account Meta e Google di RF. Esce dalla base di MER e ROAS insieme al venduto per cessione."});
-    body+=line("Investimento ads netto cessioni",{real:advRn,bold:true,noDelta:true,
+    body+=line("Investimento ads tolte cessioni",{real:advRn,bold:true,noDelta:true,
       tip:"Investimento ads meno la spesa delle campagne cessione. \u00c8 il denominatore di MER TOT, MER no Partner e ROAS."});
   }
   body+=sec("Fatturato &middot; netto IVA");
@@ -3851,8 +3851,8 @@ function renderRF(){
   if(_cR.eur[i]!=null){
     body+=line('meno cessioni <span style="font-size:10px;color:var(--cess)">&#9679; resoconto</span>',
       {real:-cessEurR,indent:true,noDelta:true,tip:"Venduto per cessione imputato a RF nella tab Cessione. Viene tolto dal Totale Fatturato qui sopra."});
-    body+=line("Totale Fatturato netto cessioni",{real:fatRn,bold:true,noDelta:true,
-      tip:"Totale Fatturato meno il venduto per cessione. Da qui in giu' TUTTI i KPI sono calcolati su questo netto: MER TOT, ROAS, AOV e % gestito. Anche la spesa ADV e' al netto delle campagne cessione che girano negli account di RF, perche' togliere i ricavi tenendo i costi non abbassa un rapporto, lo falsa."});
+    body+=line("Totale Fatturato tolte cessioni",{real:fatRn,bold:true,noDelta:true,
+      tip:"Totale Fatturato meno il venduto per cessione. Da qui in giu' TUTTI i KPI sono calcolati togliendole: MER TOT, ROAS, AOV e % gestito. Anche la spesa ADV ha fuori le campagne cessione che girano negli account di RF, perche' togliere i ricavi tenendo i costi non abbassa un rapporto, lo falsa."});
   }
   body+=sec("Ordini &amp; AOV");
   body+=line("Numero ordini",{bud:ordTotB,real:ordTotR,fmt:"num",bold:true});
@@ -3868,9 +3868,9 @@ function renderRF(){
   body+=line("Gestito Venditori (Venduto Operatori)",{bud:gestB,real:gestR,sub:"online con codice venditore + tutto Offline + tutto Partner",bold:true});
   body+=line("% Gestito su Fatturato",{bud:pctGestB,real:pctGestR,fmt:"pct"});
   body+=sec("MER");
-  body+=line("MER no Partner",{bud:merNoPartB,real:merNoPartR,fmt:"pct",sub:(cessAdvR?"(Online+Offline) / ADV netto cessioni":"(Online+Offline) / ADV"),
-    tip:(cessAdvR?"Denominatore al netto delle campagne cessione. Il numeratore resta lordo: il grosso delle cessioni e' Partner Program, che da (Online+Offline) e' gia' fuori, e di quante finiscano in Offline la dashboard non ha il dettaglio.":null)});
-  body+=line("MER TOT",{bud:merTotB,real:merTotR,fmt:"pct",sub:(cessEurR||cessAdvR?"Fatturato netto / ADV netto cessioni":"Fatturato / ADV")});
+  body+=line("MER no Partner",{bud:merNoPartB,real:merNoPartR,fmt:"pct",sub:(cessAdvR?"(Online+Offline) / ADV tolte cessioni":"(Online+Offline) / ADV"),
+    tip:(cessAdvR?"Dal denominatore sono tolte le campagne cessione. Il numeratore resta intero: il grosso delle cessioni e' Partner Program, che da (Online+Offline) e' gia' fuori, e di quante finiscano in Offline la dashboard non ha il dettaglio.":null)});
+  body+=line("MER TOT",{bud:merTotB,real:merTotR,fmt:"pct",sub:(cessEurR||cessAdvR?"Fatturato / ADV, tolte cessioni da entrambi":"Fatturato / ADV")});
   // sezione In attesa (blu, collassabile, esclusa dal fatturato)
   var pendTot=onP+offP+partP;
   body+='<tr class="rfpend-row sep" style="cursor:pointer" role="button" tabindex="0"><td class="voce" style="color:var(--accent);font-weight:680"><span style="font-size:10px;margin-right:5px">'+(rfPendExp?"&#9660;":"&#9654;")+'</span>In attesa di pagamento <span class="muted" style="font-weight:400;font-size:11px">&middot; esclusa dal fatturato</span></td><td class="tnum muted">&mdash;</td><td class="tnum" style="color:var(--accent);font-weight:660">'+(pendTot?eur(pendTot):"&mdash;")+'</td><td class="tnum muted">&mdash;</td><td class="tnum muted">&mdash;</td></tr>';
@@ -3896,8 +3896,8 @@ function renderRF(){
   var tel=document.getElementById("rfTiles");
   if(tel){
     var t=[
-      {lab:(cessEurR?"Totale Fatturato netto":"Totale Fatturato"), val:eur(cessEurR?fatRn:fatR),
-       sub:(cessEurR?("lordo "+eur(fatR)+" &minus; cessioni "+eur(cessEurR)):(fatB!=null?"budget "+eur(fatB):"budget &mdash;"))},
+      {lab:(cessEurR?"Totale Fatturato tolte cessioni":"Totale Fatturato"), val:eur(cessEurR?fatRn:fatR),
+       sub:(cessEurR?("totale "+eur(fatR)+" &minus; cessioni "+eur(cessEurR)):(fatB!=null?"budget "+eur(fatB):"budget &mdash;"))},
       {lab:"Investimento ADV", val:eur(advR), sub:"budget "+eur(advB)},
       {lab:"MER TOT", val:(merTotR!=null?pctf(merTotR):"&mdash;"), sub:"budget "+(merTotB!=null?pctf(merTotB):"&mdash;")},
       {lab:"Venduto Operatori", val:eur(gestR), sub:"budget "+eur(gestB)}
@@ -5536,16 +5536,16 @@ function cessNotaBu(c,bu,lordo,mese){
   if(lordo!=null&&c.totEur>lordo+0.5)
     p.push('<b style="color:var(--bad)">La sottrazione ('+eur(c.totEur)+') supera il totale di '+bu+' ('+eur(lordo)+').</b>'
       +' Vuol dire che queste cessioni in quel totale <b>non c\u2019erano</b>, quindi toglierle lo sfonda:'
-      +' da controllare se le opportunity finiscono davvero nel fatturato di '+bu+' prima di fidarsi del netto.');
+      +' da controllare se le opportunity finiscono davvero nel fatturato di '+bu+' prima di fidarsi del risultato.');
   if(c.totEur){
     var _mese=(mese!=null&&c.eur[mese])?eur(c.eur[mese]):null;
     var _adv=cessAdvBu(bu,mese!=null?mese:0), _advTot=cessAdvBuTot(bu);
     p.push('<b>Scorporate le cessioni'+(_mese?' del mese: '+_mese:'')+'</b>'
       +(_mese?' (<b>'+eur(c.totEur)+'</b> sull\u2019anno)':' per <b>'+eur(c.totEur)+'</b>')+'.'
       +' Il venduto per cessione di '+bu+' esce dal totale qui sopra, perch\u00e9 si legge nella tab <b>Cessione</b>'
-      +' e non dentro il fatturato di prodotto. Il lordo resta scritto, cos\u00ec la sottrazione si vede.');
-    p.push('<b>Tutti i KPI qui sotto sono calcolati su questo netto</b> \u2014 MER, ROAS, AOV, % gestito \u2014'
-      + (_advTot ? (' e anche la <b>spesa ADV \u00e8 al netto</b> delle campagne cessione che girano negli account di '+bu
+      +' e non dentro il fatturato di prodotto. Il totale resta scritto, cos\u00ec la sottrazione si vede.');
+    p.push('<b>Tutti i KPI qui sotto sono calcolati su questo importo</b>, cessioni tolte \u2014 MER, ROAS, AOV, % gestito \u2014'
+      + (_advTot ? (' e anche dalla <b>spesa ADV sono tolte</b> le campagne cessione che girano negli account di '+bu
           +(_adv?', '+eur(_adv)+' nel mese':'')+' ('+eur(_advTot)+' sull\u2019anno): togliere i ricavi tenendo i costi non abbassa un rapporto, lo falsa.')
         : (CESS&&CESS.advBu
             /* La spesa si e' letta e in questa business unit non c'e': e' diverso da "non si sa".
