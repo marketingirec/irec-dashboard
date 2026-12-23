@@ -513,19 +513,19 @@ const LN_PRIMA = '2026-09-01T00:00:00Z';
    Le stesse otto voci del General (VW), quindi il totale DEVE coincidere col Real del Pivot.
    Ogni record sta in una colonna sola:
    - lead: di Layla se l'ha chiamato lei (salvo quelli poi convertiti da un operatore), altrimenti
-     dell'intestatario; chi non e' Natascia finisce in "altri";
-   - opportunity: di chi l'ha creata, cioe' di chi ha fissato la consulenza. Quelle create dai
-     sales senza passare dal telemarketing sono "altri".
+     dell'intestatario;
+   - opportunity: di chi l'ha creata, cioe' di chi ha fissato la consulenza.
+   Ogni operatore ha la sua colonna, col nome che ha in Salesforce: nessun elenco da tenere qui.
    I mesi sono quelli del General: compilazione per i lead, CloseDate per le opportunity. */
 async function laylaFunnelDati(ctx){
   const ly = await laylaDati(ctx);
-  const CL = ['nuovi','irr'];
-  const ids = { lead:{}, opp:{} };
-  CL.forEach(k=>{
-    ids.lead[k] = ly.righe.filter(r=>r.cl===k && r.esito!=='altri').map(r=>r.id);
-    ids.opp[k]  = ly.righe.filter(r=>r.cl===k && r.opp).map(r=>r.opp.id);
-  });
-  const vuoto = ()=>({ nat:Array(12).fill(0), nuovi:Array(12).fill(0), irr:Array(12).fill(0), altri:Array(12).fill(0) });
+  const ids = {
+    lead: ly.righe.filter(r=>r.esito!=='altri').map(r=>r.id),
+    opp:  ly.righe.filter(r=>r.opp).map(r=>r.opp.id),
+  };
+  // { nome operatore: [12 mesi] }; Layla ha una chiave sua, che non puo' essere il nome di un utente
+  const LAYLA = '*layla', vuoto = ()=>({ [LAYLA]:Array(12).fill(0) });
+  const piu = (o,chi,m,v)=>{ (o[chi]=o[chi]||Array(12).fill(0))[m]+=v; };
   const voci = VW.map(vuoto), venduto = vuoto();
   // i "di cui" del Pivot: stesse definizioni, ottenute aggiungendo un campo al raggruppamento
   const CAMPO = { 2:'Scartato_Substage_Answered__c', 3:'Status' };
@@ -539,21 +539,22 @@ async function laylaFunnelDati(ctx){
   const pezzi = (a)=>{ const o=[]; for(let j=0;j<a.length;j+=100) o.push(a.slice(j,j+100)); return o; };
   const lavori = [];
   VW.forEach((v,i)=>{
-    // chi = null: il totale, per intestatario. Altrimenti si sposta da li' alla colonna di Layla
-    lavori.push({ i, chi:null, q:query(i,'') });
-    CL.forEach(k=>pezzi(ids[v.o==='Lead'?'lead':'opp'][k]).forEach(c=>
-      lavori.push({ i, chi:k, q:query(i,` AND Id IN (${c.map(x=>`'${x}'`).join(',')})`) })));
+    // prima il totale, per intestatario; poi i record di Layla si spostano da li' alla sua colonna
+    lavori.push({ i, sposta:false, q:query(i,'') });
+    pezzi(ids[v.o==='Lead'?'lead':'opp']).forEach(c=>
+      lavori.push({ i, sposta:true, q:query(i,` AND Id IN (${c.map(x=>`'${x}'`).join(',')})`) }));
   });
   // pochi alla volta, per non aprire una trentina di richieste insieme verso Salesforce
   for(let j=0;j<lavori.length;j+=8){
     const ris = await Promise.all(lavori.slice(j,j+8).map(l=>soql(ctx,l.q)));
-    ris.forEach((recs,n)=>{ const { i, chi } = lavori[j+n];
+    ris.forEach((recs,n)=>{ const { i, sposta } = lavori[j+n];
       recs.forEach(r=>{ const m=(+r.m)-1; if(!(m>=0&&m<12)) return;
-        const base = r.chi===LN_OP ? 'nat' : 'altri', t=+r.t||0, a=+r.a||0;
+        const chi = r.chi||'Senza operatore', t=+r.t||0, a=+r.a||0;
+        const metti = (o,v)=>{ if(!sposta) piu(o,chi,m,v); else { piu(o,chi,m,-v); piu(o,LAYLA,m,v); } };
+        metti(voci[i],t);
         const s = CAMPO[i] && sotto[QUALE[r.f]];
-        if(s){ if(!chi) s[base][m]+=t; else { s[base][m]-=t; s[chi][m]+=t; } }
-        if(!chi){ voci[i][base][m]+=t; if(VW[i].won) venduto[base][m]+=a; }
-        else { voci[i][base][m]-=t; voci[i][chi][m]+=t; if(VW[i].won){ venduto[base][m]-=a; venduto[chi][m]+=a; } }
+        if(s) metti(s,t);
+        if(VW[i].won) metti(venduto,a);
       }); });
   }
   // mese di compilazione dei lead che Layla ha portato a consulenza: spesso e' precedente

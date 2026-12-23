@@ -493,10 +493,10 @@
   <!-- ============ FULL FUNNEL LAYLA / NATASCIA ============ -->
   <section class="panel" id="panel-laylafunnel">
     <div class="card">
-      <div class="card-h"><h2>Full Funnel &mdash; Layla e Natascia</h2><span class="hint" id="lfDal"></span>
+      <div class="card-h"><h2>Full Funnel &mdash; per operatore</h2><span class="hint" id="lfDal"></span>
         <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Mesi <span id="lfMesi" style="display:inline-flex;flex-wrap:wrap;gap:4px"></span></label>
       </div>
-      <div class="card-b scroll"><table id="lfTab"></table></div>
+      <div class="card-b scroll"><style>#lfTab th,#lfTab td{padding-left:7px;padding-right:7px}#lfTab th{letter-spacing:.03em}#lfTab .pc{padding-left:0}#lfTab .op{border-left:1px solid var(--border)}#lfTab th.voce,#lfTab td.voce{padding-left:12px}</style><table id="lfTab"></table></div>
       <p class="hint" id="lfNota" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
     </div>
   </section>
@@ -3308,13 +3308,22 @@ function renderLaylaFunnel(){
     tab.innerHTML='<tbody><tr><td class="voce muted">'+(LF_ERR?"Dati non disponibili: "+esc(LF_ERR):"Caricamento da Salesforce&hellip;")+'</td></tr></tbody>';return;}
   function som(a){return lfMesi.reduce(function(t,m){return t+(+a[m]||0);},0);}
   function bud(a){var ok=false,t=0;lfMesi.forEach(function(m){var x=a&&a[m];if(x!=null&&x!==""){t+=+x;ok=true;}});return ok?t:null;}
-  function col(o){var n=som(o.nuovi),i=som(o.irr),nt=som(o.nat),al=som(o.altri);return {tot:n+i+nt+al,layla:n+i,nuovi:n,irr:i,nat:nt,altri:al};}
-  function perc(n,d){return '<td class="tnum" style="color:var(--accent)">'+(d?(n/d*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":'<span class="muted">&mdash;</span>')+'</td>';}
+  // una colonna per operatore: Layla, Natascia, poi chi ha almeno un numero nei mesi scelti
+  var LY_K="*layla", NAT="Natascia Panteca", peso={};
+  LF.voci.concat([LF.venduto]).forEach(function(o){Object.keys(o).forEach(function(k){peso[k]=(peso[k]||0)+Math.abs(som(o[k]));});});
+  var servizio={"Marketing Irec":1,"Lead Duplicato":1,"Lead Scartati Irec":1,"Senza operatore":1};   // non sono persone: in fondo
+  var OPS=Object.keys(peso).filter(function(k){return k!==LY_K&&k!==NAT&&peso[k]>0;})
+    .sort(function(a,b){return (servizio[a]||0)-(servizio[b]||0)||peso0(b)-peso0(a)||a.localeCompare(b);});
+  function peso0(k){return som(LF.voci[0][k]||[]);}
+  var CK=[LY_K,NAT].concat(OPS);
+  function col(o){var c={tot:0};Object.keys(o).forEach(function(k){c.tot+=som(o[k]);});CK.forEach(function(k){c[k]=som(o[k]||[]);});return c;}
+  function perc(n,d){return '<td class="tnum pc" style="color:var(--accent);font-size:11.5px">'+(d?(n/d*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":'<span class="muted">&mdash;</span>')+'</td>';}
   var R=LF.voci.map(col), T=R[0], V=col(LF.venduto);
   function riga(nome,b,c,f,pc,sep,liv){   // liv: 1 = "di cui", 2 = dettaglio del "di cui"
-    function td(v,mut){return '<td class="tnum'+(mut||liv?' muted':'')+'">'+f(v)+'</td>';}
-    function p(k){return pc?perc(c[k],T[k]):'<td class="tnum muted">&mdash;</td>';}
-    return '<tr'+(sep?' class="sep"':'')+'><td class="voce"'+(liv?' style="padding-left:'+(12+18*liv)+'px;font-weight:400;font-style:italic;color:var(--muted)"':'')+'>'+(liv?'&#8226; ':'')+nome+'</td>'+td(b,1)+td(c.tot)+p("tot")+td(c.layla)+p("layla")+td(c.nuovi,1)+td(c.irr,1)+td(c.nat)+p("nat")+td(c.altri,1)+'</tr>';}
+    function td(v,mut,op){return '<td class="tnum'+(mut||liv?' muted':'')+(op?' op':'')+'">'+f(v)+'</td>';}
+    function p(k){return pc?perc(c[k],T[k]):'<td class="pc"></td>';}
+    return '<tr'+(sep?' class="sep"':'')+'><td class="voce"'+(liv?' style="padding-left:'+(12+14*liv)+'px;font-weight:400;font-style:italic;color:var(--muted)"':'')+'>'+(liv?'&#8226; ':'')+nome+'</td>'+td(b,1)+td(c.tot)+p("tot")+td(c[LY_K],0,1)+p(LY_K)+td(c[NAT],0,1)+p(NAT)+OPS.map(function(k){return td(c[k],0,1);}).join("")+'</tr>';}
+  function euro0(n){return n==null?'&mdash;':'&euro; '+Math.round(n).toLocaleString("it-IT",{useGrouping:"always"});}
   // le righe "di cui" del Pivot: stesse definizioni; per loro il budget non esiste
   var S={}; ["nuovi","aw","irD","irN"].forEach(function(k){S[k]=col(LF.sotto[k]);});
   function comb(f){var o={};Object.keys(T).forEach(function(k){o[k]=f(k);});return o;}
@@ -3322,22 +3331,25 @@ function renderLaylaFunnel(){
     if(i===2)return riga("di cui Irraggiungibili",null,comb(function(k){return S.irD[k]+S.irN[k];}),nf,true,false,1)
       +riga("non ha mai risposto",null,S.irN,nf,true,false,2)+riga("dati non corretti",null,S.irD,nf,true,false,2);
     if(i===3)return riga("di cui Nuovi",null,S.nuovi,nf,true,false,1)+riga("di cui Attivo Working",null,S.aw,nf,true,false,1)
-      +riga("di cui Contattati (contatto riuscito)",null,comb(function(k){return R[3][k]-S.nuovi[k]-S.aw[k];}),nf,true,false,1);
+      +riga("di cui Contattati",null,comb(function(k){return R[3][k]-S.nuovi[k]-S.aw[k];}),nf,true,false,1);
     return "";
   }
   dal.innerHTML='Layla attiva dal <b>'+lyGG(LF.dal)+'/'+LF.dal.slice(0,4)+'</b> (fino al 20/12 si chiamava Sofia)';
-  tab.innerHTML='<thead><tr><th class="voce">Voce funnel</th><th>Budget</th><th>Real</th><th>% Real</th><th>Layla<br>dal '+lyGG(LF.dal)+'</th><th>% Layla</th><th>di cui<br>nuovi</th><th>di cui<br>irrintr.</th><th>Natascia</th><th>% Natascia</th><th>Altri</th></tr></thead><tbody>'
+  tab.innerHTML='<thead><tr><th class="voce">Voce funnel</th><th>Budget</th><th>Real</th><th class="pc">%</th><th class="op">Layla<br>dal '+lyGG(LF.dal)+'</th><th class="pc">%</th><th class="op">Natascia<br>Panteca</th><th class="pc">%</th>'
+    +OPS.map(function(k){return '<th class="op">'+esc(k).replace(" ","<br>")+'</th>';}).join("")+'</tr></thead><tbody>'
     +REAL.general.map(function(r,i){return riga(i===7?"Chiusi Vinti TOT":r.voce,bud(BUDGET.general[r.voce]),R[i],nf,true)+sotto(i);}).join("")
-    +riga('Venduto <span class="muted" style="font-size:11px">&middot; &euro;</span>',bud(VENDUTO_BUD),V,eur,false,true)+'</tbody>';
+    +riga('Venduto <span class="muted" style="font-size:11px">&middot; &euro;</span>',bud(VENDUTO_BUD),V,euro0,false,true)+'</tbody>';
   // consulenze di Layla nate da lead compilati fuori dai mesi scelti
   var dentro={}; lfMesi.forEach(function(m){dentro[LF.anno+"-"+pad2(m+1)]=1;});
   var fuori=LF.comp.filter(function(m){return !dentro[m];}).length;
-  nota.innerHTML='<b>Real</b> &egrave; lo stesso del Pivot in General: Layla + Natascia + Altri. Le percentuali sono sui Totali entrati della stessa colonna. '
+  nota.innerHTML='<b>Real</b> &egrave; lo stesso del Pivot in General: la somma di tutti gli operatori. Le percentuali sono sui Totali entrati dello stesso operatore; per i sales non ci sono, perch&eacute; molte loro trattative non nascono da un lead a loro nome. '
     +'<b>Lead</b> (prime quattro voci): di Layla se li ha chiamati lei, anche quando prima li aveva lavorati Natascia; gli altri vanno all&rsquo;intestatario. '
-    +'<b>Da MQL in gi&ugrave;</b>: di chi ha fissato la consulenza. <b>Altri</b>: lead di altri operatori e trattative create direttamente dai sales. '
+    +'<b>Da MQL in gi&ugrave;</b>: di chi ha creato la trattativa, cio&egrave; ha fissato la consulenza: per i sales sono quelle aperte direttamente da loro. '
+    +(peso["Marketing Irec"]?'<b>Marketing Irec</b>: lead assegnati al marketing che non risultano fra quelli chiamati da Layla: non ancora chiamati, o di prova. ':'')
+    +(peso["Lead Duplicato"]||peso["Lead Scartati Irec"]?'<b>Lead Duplicato</b> e <b>Lead Scartati Irec</b> non sono persone: sono gli intestatari di doppioni e scarti. ':'')
     +'I lead contano nel mese di compilazione, le trattative in quello di chiusura prevista. '
-    +(R[4].layla&&fuori?'<b>Attenzione alle % di Layla da MQL in gi&ugrave;:</b> '+nf(fuori)+' delle sue '+nf(LF.comp.length)+' consulenze totali vengono da lead compilati fuori dai mesi scelti, quindi non sono fra i suoi Totali entrati. ':'')
-    +'<b>Irraggiungibili</b>: lead in target che non hanno mai risposto o con dati non corretti. &Egrave; lo stato di oggi, quindi &egrave; diverso dalla colonna <b>di cui irrintr.</b>, che indica i lead gi&agrave; senza risposta quando Layla li ha presi. '
+    +(R[4][LY_K]&&fuori?'<b>Attenzione alle % di Layla da MQL in gi&ugrave;:</b> '+nf(fuori)+' delle sue '+nf(LF.comp.length)+' consulenze totali vengono da lead compilati fuori dai mesi scelti, quindi non sono fra i suoi Totali entrati. ':'')
+    +'<b>Irraggiungibili</b>: lead in target che non hanno mai risposto o con dati non corretti. &Egrave; lo stato di oggi. '
     +'Layla &egrave; attiva dal '+lyGG(LF.dal)+', compreso il periodo in cui si chiamava Sofia: nei mesi prima ha solo i lead vecchi che ha richiamato.';
 }
 function lyGrafico(el,R){
