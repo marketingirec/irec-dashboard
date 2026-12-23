@@ -432,6 +432,72 @@ function buildOpRows(recsByCol, stageRecs){ const map={}; const ens=(o)=>{ if(!m
 const tmkGrpAll = (m)=>`SELECT Owner.Name o, Status s, COUNT(Id) t FROM Lead WHERE ${VW[3].w}${VW[3].extra} AND CALENDAR_MONTH(Data_Compilazione_Questionario__c)=${m} GROUP BY Owner.Name, Status`;
 function buildTmkRows(recs){ const map={}; const ens=(o)=>{ if(!map[o]) map[o]=[0,0,0,0]; return map[o]; }; (recs||[]).forEach(r=>{ const op=(r.o==null||r.o==='')?'operatore non trovato':r.o; const row=ens(op), t=(r.t==null?0:+r.t), s=r.s; row[0]+=t; if(s==='Nuovo') row[1]+=t; else if(s==='Attivo - Working') row[2]+=t; else if(s==='Convertito') row[3]+=t; }); return Object.keys(map).map(o=>({ op:o, v:map[o] })); }
 
+/* ---------- Agente vocale Layla (?view=layla) ----------
+   Ogni tentativo di chiamata lascia in Salesforce un Task "Chiamata Sofia" (il nome dell'agente
+   fino al 21/12/2026, l'oggetto e' rimasto quello). Il Task non porta l'esito: quello si ricava
+   dal lead, cioe' da stato, opportunity generata e ultima nota dell'agente.
+   Cluster: prima di chiamare un lead NUOVO l'agente se lo intesta (Owner = "Marketing Irec");
+   gli irrintracciabili restano al telemarketer. Conta l'owner al momento della PRIMA chiamata,
+   letto dallo storico, cosi' una riassegnazione successiva non sposta il lead di cluster. */
+const LY_DAL = '2026-12-10T00:00:00Z';                       // inizio del pilota
+const LY_OGG = "'Chiamata Sofia','Chiamata Layla'";
+const LY_OWNER = 'Marketing Irec';
+const LY_TEST = /(^|[^a-z])(test|prova)([^a-z]|$)/i;         // lead di prova, fuori dai conti
+const LY_MUTA = /mai parlato|linea muta|nessuna chiamata|segreteria telefonica|centralino/i;
+async function lyIn(ctx, ids, q){
+  const out=[];
+  for(let i=0;i<ids.length;i+=150){
+    const chunk = ids.slice(i,i+150).map(x=>`'${x}'`).join(',');
+    out.push(...await soql(ctx, q(chunk)));
+  }
+  return out;
+}
+/* La nota tiene solo l'ultimo tentativo: chi ha parlato e poi non ha piu' risposto risulta muto.
+   Per questo "ha risposto" e' un minimo, e la pagina lo dice. */
+function lyHaParlato(nota){
+  const pezzi = String(nota||'').split(/(?=\[(?:Sofia|Layla) \d)/).filter(x=>/^\[(?:Sofia|Layla) \d/.test(x));
+  if(!pezzi.length) return false;
+  return !LY_MUTA.test(pezzi[pezzi.length-1].slice(0,200));
+}
+function lyOwnerAl(storia, t, attuale){
+  let prima=null;
+  for(const h of storia){ if(h.t<=t) prima=h.a; else return prima || h.da; }
+  return prima || attuale;
+}
+async function laylaDati(ctx){
+  const calls = await soql(ctx, `SELECT WhoId, CreatedDate FROM Task WHERE Subject IN (${LY_OGG}) AND CreatedDate>=${LY_DAL} AND WhoId!=null ORDER BY CreatedDate`);
+  const who = [...new Set(calls.map(c=>c.WhoId))];
+  const F = 'Id, Name, Company, CreatedDate, LeadSource, Status, Scartato_Substage__c, Owner.Name, Note_Primo_Contatto__c, ConvertedContactId, ConvertedOpportunityId, ConvertedOpportunity.StageName, ConvertedOpportunity.Amount, ConvertedOpportunity.CreatedDate, ConvertedOpportunity.CreatedBy.Name';
+  // quando il lead si converte, Salesforce sposta le sue attivita' sul contatto
+  const lead = await lyIn(ctx, who.filter(x=>x.startsWith('00Q')), c=>`SELECT ${F} FROM Lead WHERE Id IN (${c})`);
+  const conv = await lyIn(ctx, who.filter(x=>x.startsWith('003')), c=>`SELECT ${F} FROM Lead WHERE ConvertedContactId IN (${c}) ORDER BY CreatedDate`);
+  const per = {}; lead.forEach(l=>{ per[l.Id]=l; }); conv.forEach(l=>{ per[l.ConvertedContactId]=l; });
+  const storie = {};
+  const ids = [...new Set(Object.values(per).map(l=>l.Id))];
+  (await lyIn(ctx, ids, c=>`SELECT LeadId, CreatedDate, OldValue, NewValue FROM LeadHistory WHERE Field='Owner' AND LeadId IN (${c}) ORDER BY CreatedDate`))
+    .forEach(h=>{ if(/^005\w{12,15}$/.test(h.NewValue||'')) return;   // ogni cambio ha due righe: nome e id
+      (storie[h.LeadId]=storie[h.LeadId]||[]).push({ t:Date.parse(h.CreatedDate), da:h.OldValue, a:h.NewValue }); });
+  const map={}; let test=0, orfane=0;
+  calls.forEach(c=>{ const l=per[c.WhoId]; if(!l){ orfane++; return; }
+    (map[l.Id]=map[l.Id]||{ l, chiamate:[] }).chiamate.push(c.CreatedDate); });
+  const righe=[];
+  Object.values(map).forEach(({l,chiamate})=>{
+    if(LY_TEST.test(l.Name||'')){ test++; return; }
+    const t0 = Date.parse(chiamate[0]);
+    const st = (storie[l.Id]||[]).sort((a,b)=>a.t-b.t);
+    const nuovo = lyOwnerAl(st, t0, l.Owner && l.Owner.Name)===LY_OWNER;
+    const o = l.ConvertedOpportunity;
+    const app = !!(o && o.CreatedBy && o.CreatedBy.Name===LY_OWNER && Date.parse(o.CreatedDate)>=t0);
+    const esito = app ? 'app' : l.Status==='Convertito' ? 'altri' : l.Status==='Chiuso - Scartato' ? 'scartato' : 'aperto';
+    righe.push({ id:l.Id, nome:l.Name||'', az:l.Company||'', src:l.LeadSource||'', cl:nuovo?'nuovi':'irr', esito,
+      risp: app || lyHaParlato(l.Note_Primo_Contatto__c),
+      motivo: esito==='scartato' ? (l.Scartato_Substage__c||'') : '',
+      opp: app ? { id:l.ConvertedOpportunityId, st:o.StageName||'', amt:o.Amount==null?null:+o.Amount } : null,
+      chiamate });
+  });
+  return { dal:LY_DAL.slice(0,10), base:ctx.instance, test, orfane, righe };
+}
+
 /* ---- Chiusi Vinti: split "di cui Nuovi" / "di cui Upsell" + breakdown sorgente/operatore ----
    Stessa regola del client (index.html, doRefreshUnified): un cliente e' NUOVO nel mese m se il suo
    PRIMO chiuso-vinto in assoluto cade in m (dedup per AccountId, esclusi i gia'-clienti di mesi/anni
@@ -701,6 +767,12 @@ export default async function handler(req, res){
       const m = Math.max(1, Math.min(12, Number(req.query.month)||curM));
       const recs = await soql(ctx, tmkGrpAll(m));
       res.status(200).json({ month:m, year:YEAR, rows:buildTmkRows(recs) });
+      return;
+    }
+
+    // vista "layla": chiamate dell'agente vocale, un record per lead con le sue chiamate
+    if((req.query.view||'')==='layla'){
+      res.status(200).json(await laylaDati(ctx));
       return;
     }
 
