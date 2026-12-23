@@ -342,6 +342,7 @@
 
   <div id="periodCap" style="font-size:12px;color:var(--muted);margin:0 2px 12px"></div>
   <section class="tiles" id="tiles"></section>
+  <p class="hint" id="tilesCessNota" style="display:none;color:var(--muted);font-size:12px;margin:-4px 2px 14px;max-width:980px;line-height:1.65;border-left:3px solid var(--cess);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px"></p>
 
   <nav class="macro macro-irec" id="macroIrec" role="tablist" aria-label="Aree IREC">
     <button role="tab" aria-selected="true"  data-macro="general">General</button>
@@ -2199,7 +2200,16 @@ function renderTiles(){
   // Chiusi vinti = clienti netti nuovi (dedup): concetto MENSILE. Se il range e' in un solo mese uso il valore mensile deduplicato; altrimenti sommo i mesi coinvolti.
   var mS=monOf(s), mE=monOf(e), vinti=0, ups=0, nuo=0;
   for(var _mm=mS;_mm<=mE;_mm++){vinti+=(REAL.general[7].data[_mm-1]||0); ups+=(UPSELL[_mm-1]||0); nuo+=(NUOVI[_mm-1]||0);}
-  var contr=vinti;   // vinti = Chiusi Vinti TOT (Nuovi + Upsell)
+  /* Le cessioni escono anche da qui. Queste caselle sono il primo numero che si legge
+     aprendo IREC: se dicessero il lordo mentre la tabella sotto dice il netto, uno dei due
+     sarebbe sbagliato e non si saprebbe quale. Si tolgono i contratti e il venduto nello
+     stesso intervallo di date scelto in alto, non sull'anno intero. */
+  var _cK=cessPerBu("IREC"), cessN=0, cessE=0;
+  for(var _cm=mS;_cm<=mE;_cm++){ cessN+=(_cK.n[_cm-1]||0); cessE+=(_cK.eur[_cm-1]||0); }
+  var vintiL=vinti, fatL=fat;
+  vinti=Math.max(0,vinti-cessN);
+  fat=(fat==null)?null:(fat-cessE);
+  var contr=vinti;   // vinti = Chiusi Vinti TOT al netto (Nuovi + Upsell meno cessioni)
   // % reali sul totale lead (confronto con PCT_BUD, che e' la quota a budget di ogni voce sul totale)
   var mqlPct = lead? mql/lead*100 : null;
   var vinPct = lead? vinti/lead*100 : null;
@@ -2209,12 +2219,31 @@ function renderTiles(){
   var t=[
     {lab:"Lead entrati", val:nf(lead), sub:"Totale linea IREC", d:""},
     {lab:"MQL", val:nf(mql), sub:(mqlPct!=null?num1(mqlPct)+"% dei lead &middot; budget "+num1(PCT_BUD[4])+"%":""), d:budgetChip(mqlPct,PCT_BUD[4])},
-    {lab:"Chiusi vinti TOT", val:nf(vinti), sub:"<b>"+nf(nuo)+"</b> nuovi"+(ups>0?" &middot; <b style=\"color:var(--accent)\">"+nf(ups)+"</b> upsell":"")+(vinPct!=null?" &middot; "+num1(vinPct)+"% dei lead":""), d:budgetChip(vinPct,PCT_BUD[7])},
-    {lab:"Venduto", val:eur(fat), sub:"Vinto + pending", d:""},
-    {lab:"Valore medio contratto", val:eur(aov), sub:"AOV = venduto / contratti", d:""}
+    {lab:"Chiusi vinti TOT"+(cessN?" netto cessioni":""), val:nf(vinti),
+     sub:(cessN?("lordo <b>"+nf(vintiL)+"</b> &minus; <b>"+nf(cessN)+"</b> cessioni"):("<b>"+nf(nuo)+"</b> nuovi"+(ups>0?" &middot; <b style=\"color:var(--accent)\">"+nf(ups)+"</b> upsell":"")))+(vinPct!=null?" &middot; "+num1(vinPct)+"% dei lead":""), d:budgetChip(vinPct,PCT_BUD[7])},
+    {lab:"Venduto"+(cessE?" netto cessioni":""), val:eur(fat),
+     sub:(cessE?("lordo "+eur(fatL)+" &minus; "+eur(cessE)):"Vinto + pending"), d:""},
+    {lab:"Valore medio contratto", val:eur(aov), sub:"AOV = venduto / contratti"+(cessE||cessN?", cessioni fuori da entrambi":""), d:""}
   ];
   el.innerHTML=t.map(function(x){return '<div class="tile"><div class="lab">'+x.lab+'</div><div class="val tnum">'+x.val+'</div>'+(x.d?'<div class="sub" style="margin-top:3px">'+x.d+'</div>':'')+'<div class="sub">'+x.sub+'</div></div>';}).join("");
   if(cap){cap.innerHTML='Funnel General &middot; periodo: <b>'+sfx+'</b>';}
+  /* La postilla dice cosa e' uscito e cosa no. Il punto delicato sono Lead e MQL: restano
+     lordi, perche' quali contatti siano poi diventati una cessione non e' scritto da nessuna
+     parte. Dichiararlo e' l'unica cosa onesta: lasciare credere che tutta la riga sia netta
+     farebbe leggere male il tasso di conversione, che e' calcolato su quei lead. */
+  var _nT=document.getElementById("tilesCessNota");
+  if(_nT){
+    if(cessN||cessE){
+      _nT.style.display="";
+      _nT.innerHTML='<b>Venduto per cessione scorporato: '+eur(cessE)+'</b>'+(cessN?' e <b>'+nf(cessN)+'</b> contratt'+(cessN===1?'o':'i'):'')
+        +'. Le cessioni si leggono nella tab <b>Cessione</b> e non fanno fatturato di prodotto, quindi'
+        +' <b>Chiusi vinti</b>, <b>Venduto</b> e <b>Valore medio contratto</b> qui sopra sono gi\u00e0 al netto.'
+        +' &middot; <b>Lead entrati e MQL no:</b> restano lordi, perch\u00e9 quali contatti siano poi diventati una cessione'
+        +' non \u00e8 scritto da nessuna parte. Il <b>% dei lead</b> \u00e8 quindi contratti netti su lead lordi.'
+        +' &middot; Si tolgono solo le cessioni il cui importo stava davvero nel Venduto di IREC: quelle vendute su'
+        +' un\u2019opportunity di RF escono dal fatturato di RF, non da qui.';
+    } else { _nT.style.display="none"; _nT.innerHTML=""; }
+  }
 }
 
 /* ================= FUNNEL VISIVO ================= */
@@ -5396,6 +5425,7 @@ function cessRinfrescaBu(){
      si ridisegnano, restano sul lordo e due schede della stessa dashboard dicono numeri
      diversi per lo stesso rapporto. */
   try{ if(typeof renderADV==="function"&&document.getElementById("advTiles"))renderADV(); }catch(e){}
+  try{ if(typeof renderTiles==="function"&&document.getElementById("tiles"))renderTiles(); }catch(e){}
   try{ if(typeof renderRFAdv==="function"&&document.getElementById("rfAdvTable"))renderRFAdv(); }catch(e){}
 }
 function cessPerBu(bu){
