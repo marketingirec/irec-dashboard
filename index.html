@@ -5191,6 +5191,36 @@ var cessTab="funnel";
    Finche' le scelte non sono arrivate le tendine restano bloccate: un "—" cliccabile
    direbbe "non assegnata" di una riga che magari lo e'. */
 var CESS_BU={}, CESSBU_OK=false, CESSBU_ERR="", CESSBU_INCORSO=false, CESSBU_SALVA=0, CESSBU_GIRO=0;
+/* Il mese corretto a mano, quando quello del foglio non e' quello in cui il soldo e' entrato.
+   Sta nello stesso blob privato della business unit, per lo stesso motivo: la chiave contiene
+   il nome del cliente e questo repo e' pubblico. */
+var CESS_DATE={}, CESSDATE_OK=false, CESSDATE_ERR="";
+function cessDataChiama(corpo){
+  var o=corpo?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)}
+             :{headers:{Accept:"application/json"}};
+  return fetch("api/cessioni-data",o).then(function(r){return r.json().catch(function(){return null;}).then(function(j){
+    if(!r.ok||!j||j.error||!j.date)throw new Error((j&&j.error)||("HTTP "+r.status)); return j.date;});});
+}
+function caricaCessDate(){
+  return cessDataChiama()
+    .then(function(d){CESS_DATE=d; CESSDATE_OK=true; CESSDATE_ERR="";})
+    .catch(function(e){CESSDATE_ERR="Mesi corretti non letti: "+String((e&&e.message)||e);});
+}
+/* La data da usare per una riga: quella corretta se c'e', altrimenti quella del foglio. */
+function cessData(r){
+  var d=CESS_DATE[cessChiave(r)];
+  return d||r.data||null;
+}
+function cessDataCorretta(r){
+  var d=CESS_DATE[cessChiave(r)];
+  return (d&&d!==r.data)?d:null;
+}
+function cessSalvaData(k,v,sel){
+  sel.disabled=true;
+  cessDataChiama({k:k,data:v}).then(function(d){CESS_DATE=d; CESSDATE_ERR="";})
+    .catch(function(e){CESSDATE_ERR="Mese non salvato: "+String((e&&e.message)||e);})
+    .then(function(){ cessBuRidisegna(); });
+}
 function cessBuChiama(corpo){
   var o=corpo?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)}
              :{headers:{Accept:"application/json"}};
@@ -5210,6 +5240,7 @@ function cessBuMigra(bu){
 function caricaCessBu(){
   if(CESSBU_INCORSO||CESSBU_SALVA)return;
   CESSBU_INCORSO=true; var giro=CESSBU_GIRO;
+  caricaCessDate();                      // i mesi corretti: stessa tabella, stessa riga
   cessBuChiama().then(cessBuMigra)
     .then(function(b){CESSBU_INCORSO=false;
       if(giro!==CESSBU_GIRO)return;      // nel frattempo si e' salvata una scelta: questa lettura e' vecchia
@@ -5257,7 +5288,7 @@ function cessRinfrescaBu(){
 }
 function cessPerBu(bu){
   var n=new Array(12).fill(null), e=new Array(12).fill(null);
-  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0, nonQuadra=[];
+  var fuori=0, fuoriEur=0, senzaBu=0, senzaData=0, nonQuadra=[], dateCorrette=[];
   if(CESSR&&CESSR.righe)CESSR.righe.forEach(function(r){
     if(r.esito!=="vinta")return;
     var b=CESS_BU[cessChiave(r)]||"";
@@ -5285,22 +5316,31 @@ function cessPerBu(bu){
        Salesforce non e' mai entrata nel fatturato, quindi toglierla lo sfonderebbe verso
        il basso di soldi mai contati. */
     if(cessFuoriSf(r)){fuori++; fuoriEur+=quota; return;}
-    var k=r.data?(+r.data.slice(5,7))-1:-1;
+    var _d=cessData(r);
+    var k=_d?(+_d.slice(5,7))-1:-1;
     if(!(k>=0&&k<12)){senzaData++;return;}
     n[k]=(n[k]||0)+1;
     e[k]=(e[k]||0)+quota;
+    var _corr=cessDataCorretta(r);
+    if(_corr)dateCorrette.push({cliente:r.cliente||r.opp||"", da:r.data, a:_corr});
   });
   var tot=0, totEur=0;
   n.forEach(function(v){tot+=(v||0);});
   e.forEach(function(v){totEur+=(v||0);});
   return {n:n,eur:e,tot:tot,totEur:totEur,fuori:fuori,fuoriEur:fuoriEur,
-          senzaBu:senzaBu,senzaData:senzaData,nonQuadra:nonQuadra};
+          senzaBu:senzaBu,senzaData:senzaData,nonQuadra:nonQuadra,dateCorrette:dateCorrette};
 }
 /* La nota sotto le tabelle: dice da dove viene il numero e che cosa non ci sta dentro. */
 /* La spesa ADV delle campagne cessione che gira DENTRO gli account di questa business unit.
    Serve perche' se il venduto per cessione esce dal fatturato deve uscire anche la spesa che
    l'ha prodotto: MER e ROAS sono un rapporto, e togliere i ricavi tenendo i costi non li
    abbassa un po', li rende falsi. La divisione per account la fa /api/dashboard?view=cessione. */
+var MESI_IT=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+function mesePunto(isoData){
+  if(!isoData)return "(senza data)";
+  var m=(+String(isoData).slice(5,7))-1;
+  return (m>=0&&m<12)?MESI_IT[m]:String(isoData);
+}
 function cessAdvBu(bu,i){
   if(!CESS||!CESS.advBu)return 0;
   var k=(bu==="RF")?"rf":"irec", a=CESS.advBu[k];
@@ -5343,6 +5383,15 @@ function cessNotaBu(c,bu,lordo,mese){
   }
   p.push('Chi prende la trattativa lo scegli tu riga per riga nella tab <b>Cessione</b>. Dove hai scelto <b>Entrambe</b>, l\u2019importo'
     +' \u00e8 spaccato con le <b>cifre scritte nella colonna prodotti</b> del foglio.');
+  if(c.dateCorrette&&c.dateCorrette.length){
+    /* Una data spostata cambia il mese da cui si sottrae: va detta, o il mese di destinazione
+       cala senza motivo apparente e quello di partenza resta gonfio senza che si capisca. */
+    p.push('<b>Mese corretto</b> su '+(c.dateCorrette.length>1?nf(c.dateCorrette.length)+' righe':'una riga')+': '
+      + c.dateCorrette.map(function(x){
+          return esc(x.cliente)+' da '+esc(mesePunto(x.da))+' a <b>'+esc(mesePunto(x.a))+'</b>';
+        }).join('; ')+'. Il mese lo cambi tu nella tab <b>Trattative</b>, quando quello del foglio'
+      +' non e\u0300 il mese in cui il soldo e\u0300 entrato. Il foglio resta la fonte di quali vendite sono cessioni.');
+  }
   if(c.nonQuadra&&c.nonQuadra.length){
     p.push('<b style="color:var(--warn)">'+nf(c.nonQuadra.length)+' righe marcate Entrambe non sono state spaccate</b> e quindi'
       +' <b>non</b> sono state tolte da nessuna delle due: '
@@ -5354,7 +5403,11 @@ function cessNotaBu(c,bu,lordo,mese){
   if(c.senzaData)p.push('<b>'+nf(c.senzaData)+'</b> senza data utilizzabile, fuori dallo spaccato per mese.');
   return p.join(' ');
 }
-function cessChiave(r){return (String(r.cliente||r.opp||"").trim().toLowerCase())+"|"+(r.data||r.dataTesto||"");}
+/* La chiave usa la data COME STA NEL FOGLIO, non quella corretta: le scelte IREC/RF sono
+   salvate su questa chiave, e correggere un mese non deve far perdere l'attribuzione gia'
+   fatta. Se la chiave seguisse la correzione, la riga tornerebbe "senza business unit" e i
+   suoi soldi sparirebbero dalla sottrazione senza che nessuno se ne accorga. */
+function cessChiave(r){return (String(r.cliente||r.opp||"").trim().toLowerCase())+"|"+(r.dataFoglio||r.data||r.dataTesto||"");}
 
 /* Un riquadro e non testo nudo: a tutta larghezza, in rosso e senza contorno, un errore si
    legge come una pagina rotta invece che come una riga di stato. */
@@ -5579,7 +5632,7 @@ function renderCessTrattative(){
     if(d)return d;
     return String(b.data||"").localeCompare(String(a.data||""));
   });
-  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th style="text-align:left">Prodotti</th><th>Business unit</th><th>Note</th></tr></thead><tbody>';
+  var h='<thead><tr><th class="voce">Cliente</th><th>Da</th><th>Data</th><th>Esito</th><th>Importo</th><th style="text-align:left">Prodotti</th><th>Business unit</th><th>Mese</th><th>Note</th></tr></thead><tbody>';
   lista.forEach(function(r){
     var k=cessChiave(r), bu=CESS_BU[k]||"";
     var cl=r.esito==="vinta"?"cess-vinta":(r.esito==="pending"?"cess-pending":"cess-persa");
@@ -5597,6 +5650,7 @@ function renderCessTrattative(){
         +'<option value="RF"'+(bu==="RF"?" selected":"")+'>RF</option>'
         +'<option value="Entrambe"'+(bu==="Entrambe"?" selected":"")+'>Entrambe</option>'
       +'</select></td>'
+      +'<td>'+cessSelMese(r,k)+'</td>'
       +'<td><div class="cess-nota" data-aperta="0" title="Clic per aprire o chiudere">'+esc(r.note||"")+'</div></td></tr>';
   });
   el.innerHTML=h+'</tbody>';
@@ -5605,10 +5659,31 @@ function renderCessTrattative(){
       cessSalvaBu(sel.getAttribute("data-k"),sel.value,sel);
     });
   });
+  el.querySelectorAll("select.cess-data").forEach(function(sel){
+    sel.addEventListener("change",function(){ cessSalvaData(sel.getAttribute("data-k"),sel.value,sel); });
+  });
   el.querySelectorAll(".cess-nota").forEach(function(d){
     d.addEventListener("click",function(){ d.setAttribute("data-aperta", d.getAttribute("data-aperta")==="1"?"0":"1"); });
   });
   renderCessBu();
+}
+/* Il mese si cambia solo dove serve: la tendina parte dal mese del foglio e il primo valore
+   e' "dal foglio", cosi' la correzione si toglie com'e' stata messa. Si vedono solo i mesi
+   dell'anno in corso: una cessione che si sposta di anno e' un altro problema, e inventarsi
+   una tendina che lo fa senza dirlo sarebbe peggio che non farlo. */
+function cessSelMese(r,k){
+  if(r.esito!=="vinta")return '<span class="muted">&mdash;</span>';
+  var base=r.data||"", scelto=CESS_DATE[k]||"";
+  /* L'anno lo da' la riga stessa: correggere il mese non deve poter spostare anche l'anno. */
+  var anno=(base.slice(0,4)||(scelto&&scelto.slice(0,4))||String(new Date().getFullYear()));
+  var h='<select class="cess-data"'+(CESSDATE_OK?'':' disabled title="Mesi non ancora caricati"')+' data-k="'+esc(k)+'">'
+    +'<option value=""'+(scelto?"":" selected")+'>dal foglio'+(base?" ("+esc(mesePunto(base))+")":"")+'</option>';
+  for(var m=1;m<=12;m++){
+    var iso=anno+"-"+(m<10?"0":"")+m+"-15";
+    var sel=(scelto&&(+scelto.slice(5,7))===m)?" selected":"";
+    h+='<option value="'+iso+'"'+sel+'>'+MESI_IT[m-1]+'</option>';
+  }
+  return h+'</select>';
 }
 /* Il riepilogo per business unit sta sotto la tabella e si rifa' a ogni scelta: serve a vedere
    subito l'effetto dell'imputazione, che e' il motivo per cui la colonna esiste. Conta solo le
