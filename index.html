@@ -482,7 +482,12 @@
   <!-- ============ LAYLA VS NATASCIA ============ -->
   <section class="panel" id="panel-laylanat">
     <div class="card" style="margin-bottom:18px">
-      <div class="card-h"><h2>Nuovi &mdash; Layla e Natascia</h2><span class="hint" id="lnHNuovi"></span></div>
+      <div class="card-h"><h2>Nuovi &mdash; Layla e Natascia</h2>
+        <label style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:620;color:var(--ink);cursor:pointer;margin-left:auto;white-space:nowrap"
+               title="Confronta solo i lead ENTRATI dal giorno in cui e' partito lo split 50/50. Spento, la tabella torna ai lead lavorati nel periodo: dentro c'e' anche l'arretrato di chi ne aveva, e i due gruppi non sono confrontabili.">
+          <input type="checkbox" id="lnSoloAB" checked style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer">
+          solo A/B test</label>
+        <span class="hint" id="lnHNuovi"></span></div>
       <div class="card-b scroll"><table id="lnNuovi"></table></div>
       <p class="hint" id="lnNNuovi" style="margin:0;padding:10px 16px 14px;font-size:12px;color:var(--muted);line-height:1.6;max-width:980px"></p>
     </div>
@@ -3292,8 +3297,11 @@ async function ensureLaylaNat(){
   }catch(e){LN_ERR=String(e&&e.message||e);}
   LN_INCORSO=false; renderLaylaNat();
 }
+function lnAB(){ var c=document.getElementById("lnSoloAB"); return !c || c.checked; }
 function renderLaylaNat(){
   function $(i){return document.getElementById(i);}
+  var _sw=$("lnSoloAB");
+  if(_sw && !_sw._agganciato){ _sw._agganciato=true; _sw.addEventListener("change",function(){ renderLaylaNat(); }); }
   if(!$("lnNuovi"))return;
   if(!LN){
     ["lnHNuovi","lnNNuovi","lnHIrr","lnNIrr"].forEach(function(i){$(i).innerHTML="";});
@@ -3303,7 +3311,11 @@ function renderLaylaNat(){
   function perc(n,d){return d?(n/d*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%":"&mdash;";}
   function ieri(g){var d=new Date(g+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return lyGG(d.toISOString().slice(0,10));}
   function tab(g,lavorati){
-    var col=[g.layla,g.stesso,g.prima];
+    /* Con l'interruttore acceso si confronta SOLO la popolazione dell'A/B test: i lead entrati
+       dal giorno zero dello split. La terza colonna sparisce perche' prima di quel giorno il
+       test non esisteva, e tenerla vuota farebbe credere a un confronto che non c'e'. */
+    var ab = !!(g.ab && lnAB());
+    var col = ab ? [g.ab.layla, g.ab.stesso] : [g.layla, g.stesso, g.prima];
     /* "Assegnati" sta SOPRA "lavorati" perche' e' la riga che risponde alla domanda vera:
        il test manda un lead a testa a turno, quindi il bilanciamento si legge qui. I lavorati
        da soli ingannano - chi ha arretrato ne lavora anche di entrati prima, e sembra che
@@ -3314,15 +3326,16 @@ function renderLaylaNat(){
       asg = '<tr><td class="voce"><b>Lead assegnati nel periodo</b></td>'
         + '<td class="tnum" style="font-weight:700">'+nf(al)+'</td>'
         + '<td class="tnum" style="font-weight:700">'+nf(ao)+'</td>'
-        + '<td class="tnum muted">&mdash;</td></tr>'
+        + (ab?'':'<td class="tnum muted">&mdash;</td>')+'</tr>'
         + '<tr style="font-style:italic"><td class="voce"><span class="muted">&middot; </span>quota sul totale assegnato</td>'
-        + '<td class="tnum">'+perc(al,at)+'</td><td class="tnum">'+perc(ao,at)+'</td><td class="tnum muted">&mdash;</td></tr>';
+        + '<td class="tnum">'+perc(al,at)+'</td><td class="tnum">'+perc(ao,at)+'</td>'+(ab?'':'<td class="tnum muted">&mdash;</td>')+'</tr>';
     }
     function riga(n,f,sub,sep){return '<tr'+(sep?' class="sep"':'')+(sub?' style="font-style:italic"':'')+'><td class="voce">'+(sub?'<span class="muted">&middot; </span>':'')+n+'</td>'
       +col.map(function(c,i){return '<td class="tnum'+(i===2?' muted':'')+'">'+f(c)+'</td>';}).join("")+'</tr>';}
     function num(k){return function(c){return nf(c[k]);};}
     function su(k,d){return function(c){return perc(c[k],c[d]);};}
-    return '<thead><tr><th class="voce">Performance</th><th>Layla<br>dal '+lyGG(g.dal)+'</th><th>Natascia<br>dal '+lyGG(g.dal)+'</th><th>Natascia prima<br>'+lyGG(LN.prima)+' &ndash; '+ieri(g.dal)+'</th></tr></thead><tbody>'
+    return '<thead><tr><th class="voce">Performance</th><th>Layla<br>dal '+lyGG(g.dal)+'</th><th>Natascia<br>dal '+lyGG(g.dal)+'</th>'
+      +(ab?'':'<th>Natascia prima<br>'+lyGG(LN.prima)+' &ndash; '+ieri(g.dal)+'</th>')+'</tr></thead><tbody>'
       +asg
       +riga(lavorati,num("lead"),false,!!asg)
       +riga("Hanno risposto",num("risp"),false,true)+riga("% sui lead lavorati",su("risp","lead"),true)
@@ -3334,6 +3347,21 @@ function renderLaylaNat(){
   $("lnNuovi").innerHTML=tab(LN.nuovi,"Lead nuovi lavorati"); $("lnIrr").innerHTML=tab(LN.irr,"Lead richiamati o ripresi");
   $("lnHNuovi").textContent=$("lnHIrr").textContent="Esiti di oggi in Salesforce";
   var pochi=function(c){return c.lead<30;};
+  var _nAB = lnAB() && !!LN.nuovi.ab;
+  if(_nAB){
+    /* Con il test isolato le due colonne sono finalmente la stessa cosa: stessa finestra,
+       stessa provenienza, nessun arretrato. Resta da dire l'unica cosa che puo' far sbagliare
+       la lettura, cioe' che i numeri sono ancora piccoli. */
+    var _al=(LN.nuovi.ab.layla||{}).lead||0, _ao=(LN.nuovi.ab.stesso||{}).lead||0;
+    $("lnNNuovi").innerHTML=''
+      +'<b>Solo la popolazione dell&rsquo;A/B test:</b> i lead <b>entrati dal '+lyGG(LN.nuovi.dal)+'</b>, cio&egrave; quelli passati dallo split 50/50. '
+      +'Nessun arretrato da nessuna delle due parti, quindi il confronto &egrave; ad armi pari. '
+      +'La colonna dello <b>storico di Natascia non c&rsquo;&egrave;</b>: prima di quel giorno il test non esisteva, e un confronto con un periodo diverso qui direbbe poco. '
+      +'Per vederla, insieme ai lead lavorati compreso l&rsquo;arretrato, togli la spunta a <b>solo A/B test</b>. &middot; '
+      +'<b>Layla</b>: lead intestati a <code>Marketing Irec</code> alla prima chiamata. <b>Natascia</b>: lead che ha portato da Nuovo ad Attivo - Working. '
+      +'<b>Hanno risposto</b> &egrave; una stima per difetto: per Natascia si ricava dall&rsquo;esito, per Layla dalla nota dell&rsquo;ultima chiamata.'
+      +((_al<40||_ao<40)?' <b>Attenzione ai numeri piccoli:</b> '+nf(_al)+' lead per Layla e '+nf(_ao)+' per Natascia. Due o tre casi in pi&ugrave; spostano le percentuali di diversi punti: la vista &egrave; corretta, ma non ancora conclusiva.':'');
+  } else
   $("lnNNuovi").innerHTML=''
     +'<b>Assegnati e lavorati non sono la stessa cosa, e la differenza spiega quasi tutto.</b> '
     +'<b>Assegnati</b> sono i lead entrati nel periodo e andati a ciascuna: il test ne manda uno a testa a turno, quindi il bilanciamento si legge su questa riga. '

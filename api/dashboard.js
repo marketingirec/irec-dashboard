@@ -499,6 +499,7 @@ async function laylaDati(ctx){
     const app = !!(o && o.CreatedBy && o.CreatedBy.Name===LY_OWNER && Date.parse(o.CreatedDate)>=t0);
     const esito = app ? 'app' : l.Status==='Convertito' ? 'altri' : l.Status==='Chiuso - Scartato' ? 'scartato' : 'aperto';
     righe.push({ id:l.Id, nome:l.Name||'', az:l.Company||'', src:l.LeadSource||'', cl:nuovo?'nuovi':'irr', esito,
+      nato:l.CreatedDate,                                  // serve per isolare la popolazione dell'A/B test
       risp: app || lyHaParlato(l.Note_Primo_Contatto__c),
       comp: String(l.Data_Compilazione_Questionario__c||'').slice(0,7),
       motivo: esito==='scartato' ? (l.Scartato_Substage__c||'') : '',
@@ -596,7 +597,7 @@ async function lnAssegnati(ctx, dal){
 }
 async function laylaNatDati(ctx){
   const [ly, storia] = await Promise.all([ laylaDati(ctx), soql(ctx,
-    `SELECT LeadId, CreatedDate, OldValue, NewValue, Lead.Name, Lead.Status, Lead.Scartato_Substage__c, `
+    `SELECT LeadId, CreatedDate, OldValue, NewValue, Lead.Name, Lead.Status, Lead.CreatedDate, Lead.Scartato_Substage__c, `
     +`Lead.ConvertedOpportunity.StageName, Lead.ConvertedOpportunity.CreatedDate, Lead.ConvertedOpportunity.CreatedBy.Name `
     +`FROM LeadHistory WHERE Field='Status' AND Lead.RecordType.DeveloperName='IREC' AND CreatedBy.Name='${LN_OP}' `
     +`AND CreatedDate>=${LN_PRIMA} ORDER BY CreatedDate`) ]);
@@ -608,7 +609,16 @@ async function laylaNatDati(ctx){
     const dal = righe.length ? righe.map(r=>r.chiamate[0]).sort()[0].slice(0,10) : LY_DAL.slice(0,10);
     const t0 = Date.parse(dal+'T00:00:00Z');
     const g = { dal, layla:lnVuoto(), stesso:lnVuoto(), prima:lnVuoto(), gia:0 };
-    righe.forEach(r=>lnSomma(g.layla, { esito:r.esito, risp:r.risp, st:r.opp&&r.opp.st }));
+    /* Popolazione A/B: solo i lead ENTRATI dal giorno zero, cioe' quelli passati dallo split
+       50/50. La vista normale conta i lead LAVORATI nel periodo, e li' dentro c'e' anche
+       l'arretrato di chi ne aveva: due popolazioni diverse messe a confronto, che e' il
+       motivo per cui 59 contro 105 sembrava uno sbilanciamento e non lo era. */
+    if(cl==='nuovi') g.ab = { layla:lnVuoto(), stesso:lnVuoto() };
+    righe.forEach(r=>{
+      const x = { esito:r.esito, risp:r.risp, st:r.opp&&r.opp.st };
+      lnSomma(g.layla, x);
+      if(g.ab && r.nato && Date.parse(r.nato)>=t0) lnSomma(g.ab.layla, x);
+    });
     const visti = { stesso:new Set(), prima:new Set() };
     storia.forEach(h=>{
       const ok = cl==='nuovi' ? (h.OldValue==='Nuovo' && h.NewValue==='Attivo - Working')
@@ -623,7 +633,9 @@ async function laylaNatDati(ctx){
       const passato = !!(tl && tl>=t);                       // poi e' andato a Layla: per lei si era chiuso senza contatto
       const motivo = l.Scartato_Substage__c||'';
       const esito = passato ? 'scartato' : app ? 'app' : l.Status==='Convertito' ? 'altri' : l.Status==='Chiuso - Scartato' ? 'scartato' : 'aperto';
-      lnSomma(g[k], { esito, st:o&&o.StageName, risp: esito==='app' || (esito==='scartato' && !passato && !!motivo && !LN_NO_CONTATTO.test(motivo)) });
+      const xx = { esito, st:o&&o.StageName, risp: esito==='app' || (esito==='scartato' && !passato && !!motivo && !LN_NO_CONTATTO.test(motivo)) };
+      lnSomma(g[k], xx);
+      if(g.ab && k==='stesso' && l.CreatedDate && Date.parse(l.CreatedDate)>=t0) lnSomma(g.ab.stesso, xx);
     });
     // solo sul cluster "nuovi": per gli irrintracciabili l'assegnazione in ingresso non vuol dire niente
     if(cl==='nuovi'){ try{ g.assegnati = await lnAssegnati(ctx, dal); }catch(e){ g.assegnati = null; } }
