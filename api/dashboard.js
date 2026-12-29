@@ -579,6 +579,21 @@ function lnSomma(t, x){
   else t[{ aperto:'lavorazione', scartato:'scartati', altri:'altri' }[x.esito]]++;
   return t;
 }
+/* Quanti lead sono stati ASSEGNATI a ciascuna nel periodo, che e' una domanda diversa da
+   quanti ne hanno lavorati. Il test manda un lead a testa a turno, quindi per sapere se e'
+   bilanciato serve il numero in ingresso: i "lavorati" non lo dicono, perche' chi ha
+   arretrato ne lavora anche di entrati prima e sembra che gliene arrivino di piu'.
+   Si conta per owner attuale: Layla si intesta il lead come 'Marketing Irec', l'operatrice
+   tiene i suoi. Un lead riassegnato dopo risulta a chi ce l'ha adesso - e' il limite di
+   questo conteggio, ed e' scritto nella nota sotto la tabella. */
+async function lnAssegnati(ctx, dal){
+  const righe = await soql(ctx,
+    `SELECT Owner.Name o, COUNT(Id) n FROM Lead WHERE RecordType.DeveloperName='IREC' `
+    +`AND CreatedDate>=${dal}T00:00:00Z AND Owner.Name IN ('${LY_OWNER}','${LN_OP}') GROUP BY Owner.Name`);
+  const out = { layla:0, op:0 };
+  righe.forEach(r=>{ if(r.o===LY_OWNER) out.layla=r.n||0; else if(r.o===LN_OP) out.op=r.n||0; });
+  return out;
+}
 async function laylaNatDati(ctx){
   const [ly, storia] = await Promise.all([ laylaDati(ctx), soql(ctx,
     `SELECT LeadId, CreatedDate, OldValue, NewValue, Lead.Name, Lead.Status, Lead.Scartato_Substage__c, `
@@ -610,6 +625,8 @@ async function laylaNatDati(ctx){
       const esito = passato ? 'scartato' : app ? 'app' : l.Status==='Convertito' ? 'altri' : l.Status==='Chiuso - Scartato' ? 'scartato' : 'aperto';
       lnSomma(g[k], { esito, st:o&&o.StageName, risp: esito==='app' || (esito==='scartato' && !passato && !!motivo && !LN_NO_CONTATTO.test(motivo)) });
     });
+    // solo sul cluster "nuovi": per gli irrintracciabili l'assegnazione in ingresso non vuol dire niente
+    if(cl==='nuovi'){ try{ g.assegnati = await lnAssegnati(ctx, dal); }catch(e){ g.assegnati = null; } }
     out[cl]=g;
   }
   return out;

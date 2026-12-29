@@ -3304,12 +3304,27 @@ function renderLaylaNat(){
   function ieri(g){var d=new Date(g+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return lyGG(d.toISOString().slice(0,10));}
   function tab(g,lavorati){
     var col=[g.layla,g.stesso,g.prima];
+    /* "Assegnati" sta SOPRA "lavorati" perche' e' la riga che risponde alla domanda vera:
+       il test manda un lead a testa a turno, quindi il bilanciamento si legge qui. I lavorati
+       da soli ingannano - chi ha arretrato ne lavora anche di entrati prima, e sembra che
+       gliene arrivino di piu'. Senza questa riga quel confronto si fa a mente, e si sbaglia. */
+    var asg = "";
+    if(g.assegnati && (g.assegnati.layla || g.assegnati.op)){
+      var al=g.assegnati.layla, ao=g.assegnati.op, at=al+ao;
+      asg = '<tr><td class="voce"><b>Lead assegnati nel periodo</b></td>'
+        + '<td class="tnum" style="font-weight:700">'+nf(al)+'</td>'
+        + '<td class="tnum" style="font-weight:700">'+nf(ao)+'</td>'
+        + '<td class="tnum muted">&mdash;</td></tr>'
+        + '<tr style="font-style:italic"><td class="voce"><span class="muted">&middot; </span>quota sul totale assegnato</td>'
+        + '<td class="tnum">'+perc(al,at)+'</td><td class="tnum">'+perc(ao,at)+'</td><td class="tnum muted">&mdash;</td></tr>';
+    }
     function riga(n,f,sub,sep){return '<tr'+(sep?' class="sep"':'')+(sub?' style="font-style:italic"':'')+'><td class="voce">'+(sub?'<span class="muted">&middot; </span>':'')+n+'</td>'
       +col.map(function(c,i){return '<td class="tnum'+(i===2?' muted':'')+'">'+f(c)+'</td>';}).join("")+'</tr>';}
     function num(k){return function(c){return nf(c[k]);};}
     function su(k,d){return function(c){return perc(c[k],c[d]);};}
     return '<thead><tr><th class="voce">Performance</th><th>Layla<br>dal '+lyGG(g.dal)+'</th><th>Natascia<br>dal '+lyGG(g.dal)+'</th><th>Natascia prima<br>'+lyGG(LN.prima)+' &ndash; '+ieri(g.dal)+'</th></tr></thead><tbody>'
-      +riga(lavorati,num("lead"))
+      +asg
+      +riga(lavorati,num("lead"),false,!!asg)
       +riga("Hanno risposto",num("risp"),false,true)+riga("% sui lead lavorati",su("risp","lead"),true)
       +riga("Consulenze fissate",num("app"),false,true)+riga("% sui lead lavorati",su("app","lead"),true)+riga("% su chi ha risposto",su("app","risp"),true)
       +riga("Consulenze ancora aperte",num("aperte"),true)+riga("Consulenze perse",num("perse"),true)+riga("Consulenze vinte",num("vinte"),true)
@@ -3319,7 +3334,12 @@ function renderLaylaNat(){
   $("lnNuovi").innerHTML=tab(LN.nuovi,"Lead nuovi lavorati"); $("lnIrr").innerHTML=tab(LN.irr,"Lead richiamati o ripresi");
   $("lnHNuovi").textContent=$("lnHIrr").textContent="Esiti di oggi in Salesforce";
   var pochi=function(c){return c.lead<30;};
-  $("lnNNuovi").innerHTML='<b>Layla</b>: lead intestati a <code>Marketing Irec</code> alla prima chiamata. <b>Natascia</b>: lead che ha portato da Nuovo ad Attivo - Working. '
+  $("lnNNuovi").innerHTML=''
+    +'<b>Assegnati e lavorati non sono la stessa cosa, e la differenza spiega quasi tutto.</b> '
+    +'<b>Assegnati</b> sono i lead entrati nel periodo e andati a ciascuna: il test ne manda uno a testa a turno, quindi il bilanciamento si legge su questa riga. '
+    +'<b>Lavorati</b> sono quelli effettivamente presi in mano nel periodo, da qualunque data entrino: chi ha arretrato ne lavora anche di entrati prima, e nei lavorati sembra che gliene arrivino di pi&ugrave;. '
+    +'Gli assegnati sono contati per <b>proprietario attuale</b> del lead: uno riassegnato dopo risulta a chi ce l&rsquo;ha adesso. &middot; '
+    +'<b>Layla</b>: lead intestati a <code>Marketing Irec</code> alla prima chiamata. <b>Natascia</b>: lead che ha portato da Nuovo ad Attivo - Working. '
     +'La seconda colonna copre gli stessi giorni di Layla, la terza il periodo precedente. '
     +'<b>Hanno risposto</b> &egrave; una stima per difetto: per Natascia si ricava dall&rsquo;esito (consulenza, o scarto con un motivo diverso da irrintracciabile, numero inesistente e bloccato spam), per Layla dalla nota dell&rsquo;ultima chiamata. I lead ancora in lavorazione di Natascia non sono contati fra chi ha risposto.'
     +(pochi(LN.nuovi.layla)?' <b>Layla ha solo '+nf(LN.nuovi.layla.lead)+' lead nuovi: le percentuali sono ancora poco indicative.</b>':'');
