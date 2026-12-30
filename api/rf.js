@@ -9,7 +9,10 @@ const LOGIN_URL   = process.env.SF_LOGIN_URL || 'https://login.salesforce.com';
 const CLIENT_ID   = process.env.SF_CLIENT_ID;
 const USERNAME    = process.env.SF_USERNAME;
 const PRIVATE_KEY = (process.env.SF_PRIVATE_KEY || '').replace(/\\n/g, '\n');
-const YEAR  = Number(process.env.SF_YEAR || 2026);
+// L'anno arriva con la richiesta (?anno=2027) come in /api/dashboard; SF_YEAR resta il default.
+const ANNO_DEF = Number(process.env.SF_YEAR || 2026);
+const annoDi = (req)=>{ const v=Number((req&&req.query&&req.query.anno)||ANNO_DEF);
+  return (Number.isInteger(v)&&v>=2020&&v<=2100)?v:ANNO_DEF; };
 const API_V = 'v61.0';
 const RF_RTID = '012Mf000000oReaIAE'; // RecordType Rintraccio Facile
 
@@ -51,7 +54,7 @@ export default async function handler(req, res) {
   if (!CLIENT_ID || !USERNAME || !PRIVATE_KEY) { res.status(500).json({ error: 'Config mancante: SF_CLIENT_ID, SF_USERNAME, SF_PRIVATE_KEY su Vercel.' }); return; }
   try {
     const ctx = await getToken();
-    const Y = YEAR;
+    const Y = annoDi(req);
     // Chiuso-Vinto riconosciuto alla DATA DI PAGAMENTO (Data_Chiusa_Vinta__c)
     const vinti = await soql(ctx, `SELECT Id, Name, Amount, ContactName__c, ContactEmail__c, Data_Chiusa_Vinta__c FROM Opportunity WHERE RecordTypeId='${RF_RTID}' AND StageName='Chiuso - Vinto' AND Data_Chiusa_Vinta__c>=${Y}-01-01T00:00:00Z AND Data_Chiusa_Vinta__c<=${Y}-12-31T23:59:59Z`);
     // Chiuso-Pending (in attesa) per CloseDate del mese

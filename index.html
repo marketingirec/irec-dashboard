@@ -291,9 +291,12 @@
       <p>Funnel commerciale &middot; <b>Real</b> da Salesforce, <b>Budget</b> dal forecast &middot; aggiornamento automatico.</p>
     </div>
     <div class="head-tools">
+      <label class="badge" for="annoSel" title="Anno dei dati. Il cambio ricarica la pagina: real, budget e date passano all'anno scelto." style="gap:6px;cursor:pointer">Anno
+        <select id="annoSel" style="border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;outline:none"></select>
+      </label>
       <span class="badge" id="snapBadge"><span class="dot warn"></span>Snapshot &mdash;</span>
       <a class="mm-link" href="/homepage" title="Tutti i link utili">&#9205; Punto di partenza</a>
-      <a class="mm-link" href="/booklet" title="Apri il KPI Booklet 2026">KPI Booklet 2026 <span class="frec">&rarr;</span></a>
+      <a class="mm-link" href="/booklet" title="Apri il KPI Booklet" id="bookletLink">KPI Booklet <span class="frec">&rarr;</span></a>
       <button class="iconbtn" id="printBtn" title="Stampa / esporta in PDF" aria-label="Stampa">&#128424;&#65039;</button>
       <button class="iconbtn" id="themeBtn" title="Cambia tema" aria-label="Cambia tema">&#9681;</button>
       <button id="refreshBtn" title="Aggiorna solo IREC (Salesforce): funnel, sorgenti, TMK, sales" aria-label="Aggiorna dati IREC" style="border:0;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:660;padding:9px 16px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-shadow:var(--shadow)"><span id="refreshIcon">&#8635;</span> Aggiorna IREC</button>
@@ -1335,12 +1338,60 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
 "use strict";
 
 /* ---------- DATI REAL (snapshot Salesforce) ---------- */
-var SNAPSHOT = "2026-09-16";
+var ANNO_DEFAULT_DASH=2026;   // l'anno dei dati congelati in questo file
+/* L'anno che stai guardando. Si sceglie dalla tendina in alto e resta scelto.
+   Il cambio ricarica la pagina invece di ridisegnarla: in questo file l'anno tocca
+   decine di variabili globali - date, seed del real, budget, etichette - e rifare
+   tutto a caldo vorrebbe dire inseguirle una per una, con il rischio che una resti
+   indietro e mostri un numero dell'altro anno senza dirlo. Un ricaricamento costa
+   un secondo e non lascia niente a meta'. */
+var ANNO_MIN_DASH = 2026;   // prima non ci sono dati, ne' in Salesforce ne' qui
+var ANNO_DASH = (function(){
+  var q = /[?&]anno=(\d{4})/.exec(location.search) || /[?&]anno=(\d{4})/.exec(location.hash);
+  var v = q ? +q[1] : +(localStorage.getItem("anno-dash") || 0);
+  var oggi = new Date().getFullYear();
+  if(!(v>=ANNO_MIN_DASH && v<=oggi+1)) v = ANNO_DEFAULT_DASH;
+  return v;
+})();
+/* Il parametro da appendere a ogni chiamata: l'anno che vede la pagina e l'anno che
+   chiede a Salesforce devono essere lo stesso, sempre. */
+function qAnno(url){ return url + (url.indexOf("?")>=0 ? "&" : "?") + "anno=" + ANNO_DASH; }
+/* La tendina. Elenca dal primo anno con dati fino al prossimo, cosi' a dicembre si puo'
+   gia' guardare l'anno che arriva senza aspettare il 1 gennaio. */
+(function(){
+  function monta(){
+    var sel=document.getElementById("annoSel"); if(!sel) return;
+    var ultimo=new Date().getFullYear()+1, html="";
+    for(var y=ANNO_MIN_DASH; y<=ultimo; y++) html+='<option value="'+y+'"'+(y===ANNO_DASH?" selected":"")+'>'+y+'</option>';
+    sel.innerHTML=html;
+    sel.addEventListener("change", function(){
+      var y=+sel.value; if(y===ANNO_DASH) return;
+      localStorage.setItem("anno-dash", String(y));
+      /* Via anche ?anno= dall'indirizzo, altrimenti al ricaricamento vincerebbe lui
+         sulla scelta appena fatta e la tendina tornerebbe indietro da sola.
+         Poi si ricarica davvero. Attenzione: location.replace con lo stesso indirizzo e un
+         #hash in coda NON ricarica, il browser lo prende per un salto dentro la pagina -
+         la scelta veniva salvata e non succedeva piu' niente. Quindi si sostituisce solo
+         se l'indirizzo cambia per davvero, altrimenti si ricarica e basta. */
+      var u=new URL(location.href); u.searchParams.delete("anno");
+      if(u.toString()!==location.href) location.replace(u.toString()); else location.reload();
+    });
+    var bl=document.getElementById("bookletLink");
+    if(bl) bl.firstChild.textContent="KPI Booklet "+ANNO_DASH+" ";
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", monta); else monta();
+})();
+
+var SNAPSHOT = (ANNO_DASH===ANNO_DEFAULT_DASH) ? "2026-09-16" : (ANNO_DASH+"-01-01");
 /* Mese in corso. Lo sovrascrive /api/dashboard con d.curMonth, ma il valore di partenza
    era scritto a mano e invecchiava da solo: a Ottobre la tab RF si apriva ancora su
    Settembre e i mesi gia' chiusi comparivano come "solo budget". Si parte dalla data
    vera, e fuori dall'anno della dashboard si considerano tutti i mesi conclusi. */
-var CUR_MONTH = (function(){ var d=new Date(); return d.getFullYear()===2026 ? d.getMonth()+1 : 12; })();
+var CUR_MONTH = (function(){
+  var y=new Date().getFullYear();
+  if(y===ANNO_DASH) return new Date().getMonth()+1;   // anno in corso: il mese di oggi
+  return y>ANNO_DASH ? 12 : 0;                        // anno passato: tutti chiusi. Anno futuro: nessuno iniziato
+})();
 var MESI = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"];
 var MESI_LUNGHI = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
 
@@ -1435,7 +1486,15 @@ var vintiExpanded = true;   // Chiusi Vinti TOT: mostra di default "di cui Nuovi
 /* ---------- DATI GIORNALIERI (per filtro periodo, funnel General) ----------
    Array di DAYN valori consecutivi da DAY0. Alimentano le tile filtrabili per data.
    Estratti da Salesforce con GROUP BY per giorno (aggiornati allo snapshot corrente). */
-var DAY0="2026-01-01";var DAYN=217;
+/* La serie giornaliera. Sul 2026 restano i valori congelati nel file; su un altro anno
+   si parte dal 1 gennaio e si arriva a oggi, perche' i giorni veri li porta il live. */
+var DAY0=ANNO_DASH+"-01-01";
+var DAYN=(ANNO_DASH===ANNO_DEFAULT_DASH) ? 217 : (function(){
+  var oggi=new Date(), fine=new Date(ANNO_DASH+"-12-31T00:00:00Z");
+  var ultimo = oggi<fine ? oggi : fine;
+  var g = Math.round((Date.UTC(ultimo.getUTCFullYear(),ultimo.getUTCMonth(),ultimo.getUTCDate()) - Date.UTC(ANNO_DASH,0,1))/86400000)+1;
+  return Math.max(1, Math.min(366, g));
+})();
 var DTOT=[30,50,37,49,33,35,27,18,26,17,35,17,30,27,14,28,29,28,13,31,17,26,18,27,33,33,24,29,28,21,25,29,16,18,29,17,14,20,16,27,21,16,26,21,19,18,29,28,24,25,40,21,39,28,26,19,26,15,13,21,22,33,26,19,16,29,26,27,45,40,23,24,43,49,24,180,25,14,8,8,12,12,16,9,11,16,8,5,7,10,8,16,12,11,16,11,10,14,27,8,13,8,11,15,13,14,119,7,14,10,16,15,22,15,6,12,12,17,10,17,18,15,18,14,11,12,16,19,16,13,11,18,7,11,7,14,9,8,4,8,21,13,7,12,16,17,26,17,18,11,21,17,17,25,16,5,14,16,15,11,10,18,14,16,18,13,14,14,14,17,14,29,43,34,28,2,2,1,1,127,23,28,20,23,21,26,23,19,15,23,22,17,20,19,21,28,19,39,20,34,26,31,24,16,26,24,23,37,28,17,21,25,16,27,19,13,7];
 var DMQL=[0,0,0,0,0,0,8,10,4,0,0,3,4,12,4,5,0,0,6,7,4,5,1,0,0,4,6,2,3,4,0,0,1,5,3,4,3,0,0,4,2,5,5,3,0,0,3,9,3,3,10,0,0,5,7,3,7,2,0,0,3,3,4,3,4,0,1,3,3,2,1,3,0,0,2,3,3,2,8,0,0,4,2,2,1,3,0,0,8,2,5,0,0,0,0,0,7,0,2,2,0,0,2,3,7,7,4,0,0,2,5,8,4,1,0,0,4,4,2,3,0,0,0,1,2,3,6,3,0,0,4,5,3,1,3,0,0,3,2,5,0,1,0,0,2,3,5,8,3,0,0,0,0,4,9,12,0,0,8,24,22,24,19,0,0,16,21,24,2,1,0,0,5,3,4,7,3,0,0,2,8,1,8,1,0,0,3,2,3,7,8,0,0,3,3,3,14,3,0,0,5,7,2,6,5,0,0,4,4,1,9,6,0,0,4,0,1];
 var DWON=[0,0,0,0,0,0,0,0,0,0,0,2,0,1,1,1,0,0,2,3,0,3,1,0,0,1,4,0,0,2,0,0,0,2,1,0,0,0,0,0,0,2,3,2,0,0,1,1,3,1,4,0,0,0,2,0,2,1,0,0,0,0,0,0,2,0,1,0,1,1,0,2,0,0,1,1,1,2,3,0,0,2,2,1,1,3,0,0,3,1,1,0,0,0,0,0,2,0,0,2,0,0,1,0,1,4,2,0,0,0,1,1,0,1,0,0,1,1,0,1,0,0,0,0,0,0,3,0,0,0,1,2,1,0,0,0,0,0,1,3,0,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,0,0,0,1,1,3,0,0,0,3,1,0,0,0,0,0,2,0,3,1,1,0,0,1,4,1,1,0,0,0,0,1,0,1,1,0,0,0,2,0,2,0,0,0,3,3,1,2,2,0,0,3,0,1,5,0,0,0,2,0,1];
@@ -2161,7 +2220,6 @@ var RF_ADV_MAP={meta:null,google:null,altri:null,extra:null,eventi:null}; // rie
    Sommando i mesi si puo' sbagliare di qualche unita' sulle righe di funnel: il foglio
    arrotonda ogni mese e fa il totale sui valori non arrotondati. Il budget mensile e'
    quello scritto nel foglio, non il totale diviso dodici. */
-var ANNO_DASH = +String(DAY0).slice(0,4);
 var BUD2027 = (function(){
   var M=function(a){return a.slice();};
   /* IREC - ADV: il foglio tiene Google, Meta e la fee del 2,5% in tre colonne, e
@@ -2240,7 +2298,45 @@ var BUD2027 = (function(){
     }
   };
 })();
-/* L'aggancio. Una riga per struttura, cosi' si vede cosa cambia e cosa no. */
+/* Fuori dall'anno dei dati congelati, le serie del real vanno svuotate. Sono fatti del
+   2026 scritti in questo file - fatturato, ordini, spesa ADV, wallet - e lasciarli in piedi
+   su un altro anno vorrebbe dire mostrare i numeri del 2026 sotto l'intestazione del 2027.
+   Si svuotano e si riempiono dal vivo, che e' l'unica fonte giusta per un anno in corso.
+   Azzerare e non cancellare: chi disegna si aspetta dodici caselle.
+   Scritte una per una e non in ciclo su window: tutto questo file sta dentro una funzione,
+   quindi window["RF_ONLINE"] crea un'altra cosa e non tocca la variabile vera. Un ciclo
+   del genere non da' errori e non fa niente - il modo peggiore di sbagliare. */
+function Z12(){ return [0,0,0,0,0,0,0,0,0,0,0,0]; }
+if(ANNO_DASH!==ANNO_DEFAULT_DASH){
+  ADV_GOOGLE_LEADS=Z12(); ADV_GOOGLE_VEND=Z12(); ADV_META_LEADS=Z12(); ADV_META_VEND=Z12();
+  IREC_GOOGLE_REAL=Z12(); IREC_META_REAL=Z12(); RF_GOOGLE_REAL=Z12(); RF_META_REAL=Z12();
+  RF_ADV_ALTRI=Z12(); RF_ADV_EVENTI=Z12(); RF_ADV_EXTRA=Z12(); RF_ADV_GOOGLE=Z12(); RF_ADV_META=Z12();
+  RF_ONLINE=Z12(); RF_OFFLINE=Z12(); RF_PARTNER=Z12(); RF_ONLINE_GEST=Z12();
+  RF_ONLINE_PEND=Z12(); RF_OFFLINE_PEND=Z12(); RF_PARTNER_PEND=Z12();
+  RF_ORD_ONLINE=Z12(); RF_ORD_OFFLINE=Z12(); RF_ORD_PARTNER=Z12();
+  RF_WAL_ORD=Z12(); RF_WAL_VAL=Z12(); RF_WAL_SF_ORD=Z12(); RF_WAL_SF_VAL=Z12();
+  RF_ORDERS=[[],[],[],[],[],[],[],[],[],[],[],[]];   // dettaglio ordini per mese
+  ADV_FATT={ irec:{}, rf:{} };                        // nessun mese ancora fatturato
+  /* RF_OPERATORI resta: sono i nomi dei venditori, non numeri del 2026; i loro valori
+     arrivano dal live. */
+  /* Controllo a voce alta. Se una serie del 2026 e' sopravvissuta, meglio vederlo scritto
+     nella console che scoprirlo da un numero plausibile ma dell'anno sbagliato. */
+  (function(){
+    var resti=[];
+    [["RF_ONLINE",RF_ONLINE],["RF_OFFLINE",RF_OFFLINE],["RF_PARTNER",RF_PARTNER],
+     ["IREC_META_REAL",IREC_META_REAL],["IREC_GOOGLE_REAL",IREC_GOOGLE_REAL],
+     ["RF_ADV_META",RF_ADV_META],["RF_ADV_GOOGLE",RF_ADV_GOOGLE],
+     ["RF_ORD_ONLINE",RF_ORD_ONLINE],["RF_WAL_VAL",RF_WAL_VAL]].forEach(function(p){
+      var tot=0; for(var k=0;k<p[1].length;k++) tot+=(p[1][k]||0);
+      if(tot) resti.push(p[0]+"="+tot);
+    });
+    if(resti.length) console.error("Anno "+ANNO_DASH+": dati "+ANNO_DEFAULT_DASH+" non azzerati -> "+resti.join(", "));
+  })();
+}
+
+/* L'aggancio del budget. Una riga per struttura, cosi' si vede cosa viene sostituito e cosa
+   no. Sta dopo la pulizia e dopo tutte le definizioni: se stesse prima, le righe del 2026
+   piu' in basso nel file lo riscriverebbero senza dire niente. */
 if(ANNO_DASH===2027){
   FORECAST_GEN     = BUD2027.irec.funnel;
   PCT_BUD          = BUD2027.irec.pct;
@@ -2256,8 +2352,8 @@ if(ANNO_DASH===2027){
   RFB.advExtra=BUD2027.rf.advExtra; RFB.eventi=BUD2027.rf.eventi;
   RFB.ordOnline=BUD2027.rf.ordOnline; RFB.ordOffline=BUD2027.rf.ordOffline;
   RFB.spont=BUD2027.rf.spont; RFB.guid=BUD2027.rf.guid; RFB.aovTot=BUD2027.rf.aovTot;
-  /* "Venduto operatori" a budget nel 2027 non c'e': il foglio divide l'online in
-     spontaneo e guidato, non per persona. Lasciarlo del 2026 sarebbe peggio. */
+  /* "Venduto operatori" a budget nel 2027 non c'e': il foglio divide l'online in spontaneo
+     e guidato, non per persona. Lasciarlo col 2026 sarebbe peggio che lasciarlo vuoto. */
   RFB.operatori=[null,null,null,null,null,null,null,null,null,null,null,null];
 }
 
@@ -2899,7 +2995,7 @@ async function ensureCampOpts(){
       }
       campOpts=acc;
     } else {
-      var r=await fetch("api/dashboard?view=campopts",{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;});
+      var r=await fetch(qAnno("api/dashboard?view=campopts"),{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;});
       if(r.ok&&d&&d.opts)campOpts=d.opts; else throw new Error("backend");
     }
   }catch(e){ campOpts=null; campErr="Salesforce non disponibile al momento (riprova tra poco o premi Aggiorna IREC)."; }
@@ -2915,7 +3011,7 @@ async function ensureCampData(){
   try{
     var cm=(typeof CUR_MONTH!=="undefined"&&CUR_MONTH>0)?CUR_MONTH:12;
     if(hasMcp()){ var sf=await findTool(); var arr=[]; for(var i=0;i<8;i++){ arr[i]=buildMonthly(await sfCall(sf.tool,campGrp(i)),"t",cm); } campCache[key]=arr; campErr=""; }
-    else{ var r=await fetch("api/dashboard?view=campaign&filters="+encodeURIComponent(JSON.stringify(campFilters)),{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;}); if(r.ok&&d&&d.data){campCache[key]=d.data;campErr="";} else throw new Error("backend"); }
+    else{ var r=await fetch(qAnno("api/dashboard?view=campaign&filters="+encodeURIComponent(JSON.stringify(campFilters))),{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;}); if(r.ok&&d&&d.data){campCache[key]=d.data;campErr="";} else throw new Error("backend"); }
   }catch(e){ campErr="Salesforce non disponibile al momento (riprova tra poco o premi Aggiorna IREC)."; }
   campLoading=false; renderCampaign();
 }
@@ -3001,7 +3097,7 @@ async function ensureUtmMonths(){
     }else{
       for(var j2=0;j2<need.length;j2++){
         var m2=need[j2];
-        var r=await fetch("api/dashboard?view=utmtree&month="+m2,{headers:{Accept:"application/json"}});
+        var r=await fetch(qAnno("api/dashboard?view=utmtree&month="+m2),{headers:{Accept:"application/json"}});
         var d=await r.json().catch(function(){return null;});
         if(!r.ok||!d||!d.rows)throw new Error("backend");
         utmCache[m2]=d.rows;
@@ -3325,7 +3421,7 @@ async function ensureLayla(){
   if(LY||LY_INCORSO){renderLayla();return;}
   LY_INCORSO=true; LY_ERR=""; renderLayla();
   try{
-    var r=await fetch("api/dashboard?view=layla",{headers:{Accept:"application/json"}});
+    var r=await fetch(qAnno("api/dashboard?view=layla"),{headers:{Accept:"application/json"}});
     var d=await r.json().catch(function(){return null;});
     if(!r.ok||!d||!d.righe)throw new Error((d&&d.error)||("HTTP "+r.status));
     d.righe.forEach(function(x){x.gg=x.chiamate.map(lyGiorno);});
@@ -3407,7 +3503,7 @@ async function ensureLaylaNat(){
   if(LN||LN_INCORSO){renderLaylaNat();return;}
   LN_INCORSO=true; LN_ERR=""; renderLaylaNat();
   try{
-    var r=await fetch("api/dashboard?view=laylanat",{headers:{Accept:"application/json"}});
+    var r=await fetch(qAnno("api/dashboard?view=laylanat"),{headers:{Accept:"application/json"}});
     var d=await r.json().catch(function(){return null;});
     if(!r.ok||!d||!d.nuovi||!d.irr)throw new Error((d&&d.error)||("HTTP "+r.status));
     LN=d;
@@ -3497,7 +3593,7 @@ async function ensureLaylaFunnel(){
   if(LF||LF_INCORSO){renderLaylaFunnel();return;}
   LF_INCORSO=true; LF_ERR=""; renderLaylaFunnel();
   try{
-    var r=await fetch("api/dashboard?view=laylafunnel",{headers:{Accept:"application/json"}});
+    var r=await fetch(qAnno("api/dashboard?view=laylafunnel"),{headers:{Accept:"application/json"}});
     var d=await r.json().catch(function(){return null;});
     if(!r.ok||!d||!d.voci)throw new Error((d&&d.error)||("HTTP "+r.status));
     LF=d;
@@ -3790,7 +3886,7 @@ async function ensureWonMonth(){
   wonLoading=true; renderWon();
   try{
     if(hasMcp()){ var sf=await findTool(); wonCache[m]=wonMapRecs(await sfCall(sf.tool,wonGrp(m))); }
-    else{ var r=await fetch("api/dashboard?view=vinti&month="+m,{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;}); wonCache[m]=(r.ok&&d&&d.rows)?d.rows:[]; }
+    else{ var r=await fetch(qAnno("api/dashboard?view=vinti&month="+m),{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;}); wonCache[m]=(r.ok&&d&&d.rows)?d.rows:[]; }
   }catch(e){ if(wonCache[m]==null)wonCache[m]=[]; }
   wonLoading=false; renderWon();
 }
@@ -5270,7 +5366,7 @@ function incStato(t,err){var el=document.getElementById("incStato"); if(!el)retu
 function caricaIncassi(){
   if(INC||INC_INCORSO)return;
   INC_INCORSO=true; incStato("Carico da Salesforce…");
-  fetch("api/dashboard?view=incassi",{headers:{Accept:"application/json"}})
+  fetch(qAnno("api/dashboard?view=incassi"),{headers:{Accept:"application/json"}})
     .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
       if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
     .then(function(j){INC=j; INC_ERR=""; INC_INCORSO=false;
@@ -5777,7 +5873,7 @@ function caricaCessione(){
   caricaCessBu();
   if(!(CESS||CESS_INCORSO)){
     CESS_INCORSO=true;
-    fetch("api/dashboard?view=cessione",{headers:{Accept:"application/json"}})
+    fetch(qAnno("api/dashboard?view=cessione"),{headers:{Accept:"application/json"}})
       .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
         if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
       .then(function(j){CESS=j; CESS_ERR=""; CESS_INCORSO=false; renderCessFunnel(); renderCessFiltro(); cessStatoScrivi();
@@ -6629,7 +6725,7 @@ async function ensureSrcMonths(){
     }else{
       for(var j2=0;j2<need.length;j2++){
         var m2=need[j2];
-        var r=await fetch("api/dashboard?view=sources&by="+by+"&month="+m2,{headers:{Accept:"application/json"}});
+        var r=await fetch(qAnno("api/dashboard?view=sources&by="+by+"&month="+m2),{headers:{Accept:"application/json"}});
         var d=await r.json().catch(function(){return null;});
         store[m2]=(r.ok&&d&&d.rows)?d.rows:[];
       }
@@ -6686,7 +6782,7 @@ async function ensureOpMonths(){
     }else{
       for(var j2=0;j2<need.length;j2++){
         var m2=need[j2];
-        var r=await fetch("api/dashboard?view=operators&month="+m2,{headers:{Accept:"application/json"}});
+        var r=await fetch(qAnno("api/dashboard?view=operators&month="+m2),{headers:{Accept:"application/json"}});
         var d=await r.json().catch(function(){return null;});
         opCache[m2]=(r.ok&&d&&d.rows)?d.rows:[];
       }
@@ -6732,7 +6828,7 @@ async function ensureTmkMonths(){
     }else{
       for(var j2=0;j2<need.length;j2++){
         var m2=need[j2];
-        var r=await fetch("api/dashboard?view=tmk&month="+m2,{headers:{Accept:"application/json"}});
+        var r=await fetch(qAnno("api/dashboard?view=tmk&month="+m2),{headers:{Accept:"application/json"}});
         var d=await r.json().catch(function(){return null;});
         tmkCache[m2]=(r.ok&&d&&d.rows)?d.rows:[];
       }
@@ -6756,7 +6852,7 @@ async function doRefreshRFAPI(){
   function st(m){var a=document.getElementById("refreshStatusRF");if(a)a.innerHTML=m;var t=document.getElementById("rfStatus");if(t)t.innerHTML=m;}
   try{
     st("RF &middot; caricamento da backend (Salesforce + ADV)...");
-    var r=await fetch("api/rf",{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;});
+    var r=await fetch(qAnno("api/rf"),{headers:{Accept:"application/json"}}); var d=await r.json().catch(function(){return null;});
     if(!r.ok||!d||d.error)throw new Error((d&&d.error)||("Backend/Salesforce non disponibile (HTTP "+r.status+") &middot; riprova tra poco"));
     if(d.sf){var s=d.sf; for(var i=0;i<12;i++){ if(s.offline)RF_OFFLINE[i]=s.offline[i]||0; if(s.partner)RF_PARTNER[i]=s.partner[i]||0; if(s.ordOffline)RF_ORD_OFFLINE[i]=s.ordOffline[i]||0; if(s.ordPartner)RF_ORD_PARTNER[i]=s.ordPartner[i]||0; if(s.offlineP)RF_OFFLINE_PEND[i]=s.offlineP[i]||0; if(s.partnerP)RF_PARTNER_PEND[i]=s.partnerP[i]||0; if(s.walOrd)RF_WAL_SF_ORD[i]=s.walOrd[i]||0; if(s.walVal)RF_WAL_SF_VAL[i]=s.walVal[i]||0; } }
     var shOk=(d.shopify && !d.shopify.error);
@@ -6797,7 +6893,7 @@ async function doRefreshAPI(){
   refreshing=true; if(icon)icon.className="spin"; if(btn)btn.disabled=true;
   try{
     rstatus("Aggiorno da Salesforce..."); setBar(20);
-    var r=await fetch("api/dashboard",{headers:{Accept:"application/json"}});
+    var r=await fetch(qAnno("api/dashboard"),{headers:{Accept:"application/json"}});
     setBar(70);
     var d=await r.json().catch(function(){return null;});
     if(!r.ok||!d||d.error)throw new Error((d&&d.error)||("HTTP "+r.status));

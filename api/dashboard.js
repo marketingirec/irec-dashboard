@@ -9,7 +9,22 @@ const LOGIN_URL  = process.env.SF_LOGIN_URL || 'https://login.salesforce.com';
 const CLIENT_ID  = process.env.SF_CLIENT_ID;
 const USERNAME   = process.env.SF_USERNAME;
 const PRIVATE_KEY = (process.env.SF_PRIVATE_KEY || '').replace(/\\n/g, '\n');
-const YEAR = Number(process.env.SF_YEAR || 2026);
+/* L'anno non e' piu' fisso per tutto il deployment: arriva con la richiesta (?anno=2027),
+   cosi' il 2026 si continua ad aggiornare mentre il 2027 cammina, senza ripubblicare niente.
+   SF_YEAR resta il default per chi chiama senza parametro.
+   Come ci arriva nelle query: le basi (LB, OB, MB) e le query dei builder scrivono il
+   segnaposto @@ANNO@@ invece della cifra, e soql() - l'unico punto da cui esce una query -
+   lo sostituisce con l'anno di QUESTA richiesta. Cosi' non ci sono ventuno punti da tenere
+   allineati a mano: o il segnaposto c'e' e viene sostituito, o non c'e' e la query non
+   parla di anni. Il rischio vero di questo giro era un punto dimenticato che continua a
+   chiedere il 2026 senza dare errore, e per costruzione qui non puo' succedere. */
+const ANNO_DEF = Number(process.env.SF_YEAR || 2026);
+const ANNO_MIN = 2020, ANNO_MAX = 2100;
+const ANNO = '@@ANNO@@';
+function annoDi(req){
+  const v = Number((req && req.query && req.query.anno) || ANNO_DEF);
+  return (Number.isInteger(v) && v>=ANNO_MIN && v<=ANNO_MAX) ? v : ANNO_DEF;
+}
 const API_V = 'v60.0';
 
 /* ---------- WHERE clauses (identiche alla dashboard) ---------- */
@@ -58,8 +73,8 @@ const TEST_DAL = '2026-11-30T23:00:00Z';   // mezzanotte del 1/12 in Italia
 const parola = (campo,p)=> [`${p} %`,`% ${p}`,`% ${p} %`].map(x=>`${campo} LIKE '${x}'`).join(' OR ');
 const NO_TEST = ` AND (Data_Compilazione_Questionario__c<${TEST_DAL} OR (NOT (${parola('Name','test')} OR ${parola('Name','prova')} OR Company LIKE 'test' OR ${parola('Company','test')} OR Email LIKE '%@example.com')))`;
 
-const LB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NON_II + NO_TEST;
-const OB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(CloseDate)=" + YEAR + NON_II + NON_II_PROD;
+const LB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + ANNO + NON_II + NO_TEST;
+const OB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(CloseDate)=" + ANNO + NON_II + NON_II_PROD;
 const NP = "'NON IN TARGET PER MANCANZA DOCUMENTAZIONE','NON IN TARGET PER TRADING ONLINE','NON IN TARGET - VITTIMA DI TRUFFA','NON IN TARGET CERCA CESSIONE DEL CREDITO','NON IN TARGET CERCA ASSICURAZIONE DEL CREDITO','NON IN TARGET CERCA RECUPERO CREDITI FISCALI','NON HA CREDITI DA RECUPERARE/ VUOLE SOLO INFO','HA GIÀ RISOLTO / LO HANNO PAGATO','NON GENERA INSOLUTI'";
 const NT = "'VUOLE COLLABORARE CON NOI','NON IN TARGET PER MANCANZA DOCUMENTAZIONE','NON IN TARGET PER AZIONE LEGALE IN CORSO','NON IN TARGET PER TRADING ONLINE','NON IN TARGET - VITTIMA DI TRUFFA','NON IN TARGET CERCA CESSIONE DEL CREDITO','NON IN TARGET CERCA ASSICURAZIONE DEL CREDITO','NON IN TARGET CERCA RECUPERO CREDITI FISCALI','NON IN TARGET PER FALLIMENTO/LIQUIDAZIONE/CONCORDATO','NON IN TARGET CERCA FINANZIAMENTO PERSONALE','NON IN TARGET CERCA FINANZIAMENTO AZIENDA','NON HA CREDITI DA RECUPERARE/ VUOLE SOLO INFO','NON GENERA INSOLUTI','HA GIÀ RISOLTO / LO HANNO PAGATO'";
 const CM = "CALENDAR_MONTH(Data_Compilazione_Questionario__c)";
@@ -126,7 +141,7 @@ const srcGrp   = (i,m,by)=>{
    lunghezza di SOQL con larghissimo margine, e se un giorno lo si superasse si vedrebbe come
    una voce che smette di crescere, non come un errore muto. */
 const II_PROD_MAX = 500;
-const iiProdIds = ()=> `SELECT Id FROM Opportunity WHERE CALENDAR_YEAR(CloseDate)=${YEAR} AND ${II_PROD_IN} LIMIT ${II_PROD_MAX}`;
+const iiProdIds = ()=> `SELECT Id FROM Opportunity WHERE CALENDAR_YEAR(CloseDate)=${ANNO} AND ${II_PROD_IN} LIMIT ${II_PROD_MAX}`;
 const iiWOpp = (ids)=> (ids && ids.length)
   ? `(${II_W} OR Id IN ('${ids.join("','")}'))`
   : `(${II_W})`;
@@ -139,7 +154,7 @@ const II_VOCI = [{ i:0, v:'Lead totali' },{ i:4, v:'MQL' },{ i:5, v:'SQL' },{ i:
 const iiGrp = (i, idsProd)=>{
   const lead = VW[i].o==='Lead';
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
-  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
+  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO}` : `CALENDAR_YEAR(CloseDate)=${ANNO}`;
   const sel = VW[i].won ? 'COUNT(Id) t,SUM(Amount) a' : 'COUNT(Id) t';
   return `SELECT ${g} m,${sel} FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g}`;
 };
@@ -147,7 +162,7 @@ const iiGrp = (i, idsProd)=>{
    d'anno in una dashboard fatta tutta di mesi: chi leggeva 39 qui e 30 nella colonna di
    Novembre del funnel vedeva due numeri diversi per la stessa cosa e non aveva modo di capire
    che uno era l'anno e l'altro un mese. Con i mesi in riga il conto torna a vista. */
-const iiFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY LeadSource,${CM} LIMIT 200`;
+const iiFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO} AND ${II_W} GROUP BY LeadSource,${CM} LIMIT 200`;
 /* Di cui, sui Lead totali: in che stato sta il lead adesso. "Nuovo" e' quello che nessuno ha
    ancora preso in mano, "Attivo - Working" quello che un operatore sta lavorando: insieme
    dicono quanta coda c'e' ancora aperta su quel mese. Gli altri stati del picklist
@@ -205,16 +220,16 @@ const CE_VINTI_SF = 7;
 const ceGrp = (i)=>{
   const lead = VW[i].o==='Lead';
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
-  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
+  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO}` : `CALENDAR_YEAR(CloseDate)=${ANNO}`;
   const sel = VW[i].won ? 'COUNT(Id) t,SUM(Amount) a' : 'COUNT(Id) t';
   return `SELECT ${g} m,${sel} FROM ${from} WHERE ${anno}${VW[i].extra} AND ${CE_W} GROUP BY ${g}`;
 };
 /* Le due letture che servono per controllare il filtro: da quali sorgenti dichiarate arrivano
    e dentro quali campagne la parola e' scritta. La seconda e' quella che conta davvero, perche'
    "cessione" sta quasi sempre nell'utm e quasi mai nel LeadSource. */
-const ceFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${CE_W} GROUP BY LeadSource,${CM} LIMIT 200`;
-const ceCamp  = ()=> `SELECT utm_campaign__c s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${CE_W} GROUP BY utm_campaign__c LIMIT 200`;
-const iiStati = ()=> `SELECT ${CM} m,Status s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY ${CM},Status`;
+const ceFonti = ()=> `SELECT LeadSource s,${CM} m,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO} AND ${CE_W} GROUP BY LeadSource,${CM} LIMIT 200`;
+const ceCamp  = ()=> `SELECT utm_campaign__c s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO} AND ${CE_W} GROUP BY utm_campaign__c LIMIT 200`;
+const iiStati = ()=> `SELECT ${CM} m,Status s,COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO} AND ${II_W} GROUP BY ${CM},Status`;
 
 /* ---------- Incassi Intelligenti: le famiglie di campagna ----------
    Le campagne di Incassi Intelligenti sono di due famiglie: quelle che portano a una landing
@@ -264,14 +279,14 @@ const iiTipoCamp = (r)=>{
 const iiGrpCamp = (i, idsProd)=>{
   const lead = VW[i].o==='Lead';
   const g = lead?CM:CMC, from = lead?'Lead':'Opportunity';
-  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR}` : `CALENDAR_YEAR(CloseDate)=${YEAR}`;
+  const anno = lead ? `CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO}` : `CALENDAR_YEAR(CloseDate)=${ANNO}`;
   const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
   const sel = VW[i].won ? 'COUNT(Id) t,SUM(Amount) a' : 'COUNT(Id) t';
   return `SELECT ${g} m,${campi},${sel} FROM ${from} WHERE ${anno}${VW[i].extra} AND ${lead?II_W:iiWOpp(idsProd)} GROUP BY ${g},${II_CAMP_CAMPI.join(',')}`;
 };
 const iiGrpStatoCamp = ()=>{
   const campi = II_CAMP_CAMPI.map((f,k)=>`${f} c${k}`).join(',');
-  return `SELECT ${CM} m,Status s,${campi},COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${YEAR} AND ${II_W} GROUP BY ${CM},Status,${II_CAMP_CAMPI.join(',')}`;
+  return `SELECT ${CM} m,Status s,${campi},COUNT(Id) t FROM Lead WHERE CALENDAR_YEAR(Data_Compilazione_Questionario__c)=${ANNO} AND ${II_W} GROUP BY ${CM},Status,${II_CAMP_CAMPI.join(',')}`;
 };
 /* Da righe (mese, campi campagna, conteggio) a tre serie da dodici mesi, una per famiglia.
    I mesi futuri restano null, i mesi gia' passati senza righe vanno a zero: la differenza fra
@@ -356,7 +371,7 @@ function buildUtm(recsByVoce){
 /* Motivazioni: la base NON e' quella del funnel (che vuole utm_source valorizzato) ma tutti i
    lead IREC dell'anno per data di compilazione, perche' la vista spiega dove si perdono, e i
    lead senza utm si perdono come gli altri. */
-const MB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + YEAR + NO_TEST;
+const MB = "RecordType.DeveloperName='IREC' AND CALENDAR_YEAR(Data_Compilazione_Questionario__c)=" + ANNO + NO_TEST;
 const QM_TOT  = `SELECT ${CM} m,COUNT(Id) t,COUNT(Scartato_Substage__c) s FROM Lead WHERE ${MB} GROUP BY ${CM}`;
 const QM_SUB  = `SELECT ${CM} m,Scartato_Substage__c k,COUNT(Id) t FROM Lead WHERE ${MB} AND Scartato_Substage__c!=null GROUP BY ${CM}, Scartato_Substage__c`;
 const QM_MKT  = `SELECT ${CM} m,COUNT(Id) t FROM Lead WHERE ${MB} AND Scartato_Substage_Answered__c='NON IN TARGET - MARKETING' GROUP BY ${CM}`;
@@ -396,6 +411,13 @@ async function getToken(){
   return { token:j.access_token, instance:j.instance_url };
 }
 async function soql(ctx, q){
+  /* Qui il segnaposto diventa l'anno. ctx.anno e' quello della richiesta: se mancasse,
+     meglio fermarsi che mandare una query con @@ANNO@@ dentro e vedersela rifiutare da
+     Salesforce con un errore che non dice niente. */
+  if(q.indexOf(ANNO)>=0){
+    if(!ctx || !ctx.anno) throw new Error('anno della richiesta non impostato');
+    q = q.split(ANNO).join(String(ctx.anno));
+  }
   let url = ctx.instance+`/services/data/${API_V}/query?q=`+encodeURIComponent(q);
   let out = [];
   while(url){
@@ -569,7 +591,7 @@ async function laylaFunnelDati(ctx){
   }
   // mese di compilazione dei lead che Layla ha portato a consulenza: spesso e' precedente
   const comp = ly.righe.filter(r=>r.opp).map(r=>r.comp);
-  return { anno:YEAR, dal:ly.dal, voci, sotto, venduto, comp };
+  return { anno:ctx.anno, dal:ly.dal, voci, sotto, venduto, comp };
 }
 const LN_NO_CONTATTO = /^(IRRINTRACCIABILE|NUMERO INESISTENTE|BLOCCATO SPAM)/i;   // scarti senza aver parlato con nessuno
 const lnFase = (st)=> /^Chiuso - (Vinto|Pending)/.test(st||'') ? 'vinte' : /^Chiuso/.test(st||'') ? 'perse' : 'aperte';
@@ -714,9 +736,10 @@ export default async function handler(req, res){
   if(!CLIENT_ID || !USERNAME || !PRIVATE_KEY){ res.status(500).json({ error:'Config mancante: impostare SF_CLIENT_ID, SF_USERNAME, SF_PRIVATE_KEY su Vercel.' }); return; }
   try{
     const ctx = await getToken();
+    ctx.anno = annoDi(req);
     const now = new Date();
-    const curM = now.getUTCFullYear()===YEAR ? now.getUTCMonth()+1 : (now.getUTCFullYear()>YEAR?12:0);
-    const day0 = YEAR+'-01-01';
+    const curM = now.getUTCFullYear()===ctx.anno ? now.getUTCMonth()+1 : (now.getUTCFullYear()>ctx.anno?12:0);
+    const day0 = ctx.anno+'-01-01';
     const today = iso(now);
     const n = Math.max(1, Math.round((new Date(today)-new Date(day0))/86400000)+1);
     const days = dayList(day0, n);
@@ -727,7 +750,7 @@ export default async function handler(req, res){
       const by = (req.query.by==='utm'||req.query.by==='both') ? req.query.by : 'lead';
       const recsByVoce = [];
       for(let i=0;i<8;i++){ recsByVoce[i] = await soql(ctx, srcGrp(i,m,by)); }
-      res.status(200).json({ month:m, year:YEAR, by, rows:buildSrc(recsByVoce, by) });
+      res.status(200).json({ month:m, year:ctx.anno, by, rows:buildSrc(recsByVoce, by) });
       return;
     }
 
@@ -751,7 +774,7 @@ export default async function handler(req, res){
          (Meta e Google, IREC e RF). Va in TESTA al funnel e non in fondo: e' quello che entra,
          i lead sono quello che ne esce; messa sotto si leggerebbe come un risultato. */
       let adv = { speso:null, campagne:[], errors:{} };
-      try{ adv = await getAdSpendCessione(YEAR); }
+      try{ adv = await getAdSpendCessione(ctx.anno); }
       catch(_e){ adv = { speso:null, campagne:[], errors:{ tutti:String(_e && _e.message || _e) } }; }
       if(adv.speso) voci.unshift({ v:'Budget ADV speso', data:adv.speso, eur:true, adv:true });
       /* La stessa spesa divisa per account di provenienza. Serve a valle: quando il venduto per
@@ -789,7 +812,7 @@ export default async function handler(req, res){
           .filter(r=>r.t>0).sort((a,b)=>b.t-a.t);
       }catch(_e){ campagne=[]; }
 
-      res.status(200).json({ year:YEAR, curMonth:curM, voci, vintiSf, fonti, campagne,
+      res.status(200).json({ year:ctx.anno, curMonth:curM, voci, vintiSf, fonti, campagne,
         advCampagne: adv.campagne, advErr: Object.keys(adv.errors).length ? adv.errors : null,
         advBu: advBuVuoto ? null : { irec: advBu.irec.map(cent), rf: advBu.rf.map(cent) } });
       return;
@@ -849,7 +872,7 @@ export default async function handler(req, res){
          blocca niente: se non si puo' leggere, la riga resta vuota e il motivo arriva al
          client in advErr, che lo scrive sotto la tabella invece di lasciare un trattino muto. */
       let adv = { meta:null, campagne:[], errors:{} };
-      try{ adv = await getAdSpendIncassi(YEAR); }catch(_e){ adv = { meta:null, campagne:[], errors:{ meta:String(_e && _e.message || _e) } }; }
+      try{ adv = await getAdSpendIncassi(ctx.anno); }catch(_e){ adv = { meta:null, campagne:[], errors:{ meta:String(_e && _e.message || _e) } }; }
       /* In testa alla tabella e non in fondo: la spesa e' quello che entra nel funnel, i lead
          sono quello che ne esce. Messa sotto, si leggerebbe come un risultato. */
       if(adv.meta) voci.unshift({ v:'Budget ADV investito', data:adv.meta, eur:true, adv:true });
@@ -894,7 +917,7 @@ export default async function handler(req, res){
         campagne.unshift({ v:'Budget ADV investito', tipi:perTipo, eur:true, adv:true });
       }
 
-      res.status(200).json({ year:YEAR, curMonth:curM, snapshot:today, voci, fonti,
+      res.status(200).json({ year:ctx.anno, curMonth:curM, snapshot:today, voci, fonti,
                              campTipi:II_TIPI, campagne, campElenco,
                              advErr:(adv.errors && adv.errors.meta) || null });
       return;
@@ -907,7 +930,7 @@ export default async function handler(req, res){
       const m = Math.max(1, Math.min(12, Number(req.query.month)||curM));
       const recsByVoce = [];
       for(let i=0;i<8;i++){ recsByVoce[i] = await soql(ctx, utmGrp(i,m)); }
-      res.status(200).json({ month:m, year:YEAR, rows:buildUtm(recsByVoce) });
+      res.status(200).json({ month:m, year:ctx.anno, rows:buildUtm(recsByVoce) });
       return;
     }
 
@@ -917,7 +940,7 @@ export default async function handler(req, res){
       const recsByCol=[];
       for(let c=0;c<OP_VW.length;c++){ recsByCol[c]=await soql(ctx, opGrp(OP_VW[c],m)); }
       const stageRecs = await soql(ctx, opStage(m));
-      res.status(200).json({ month:m, year:YEAR, rows:buildOpRows(recsByCol, stageRecs) });
+      res.status(200).json({ month:m, year:ctx.anno, rows:buildOpRows(recsByCol, stageRecs) });
       return;
     }
 
@@ -925,7 +948,7 @@ export default async function handler(req, res){
     if((req.query.view||'')==='tmk'){
       const m = Math.max(1, Math.min(12, Number(req.query.month)||curM));
       const recs = await soql(ctx, tmkGrpAll(m));
-      res.status(200).json({ month:m, year:YEAR, rows:buildTmkRows(recs) });
+      res.status(200).json({ month:m, year:ctx.anno, rows:buildTmkRows(recs) });
       return;
     }
 
@@ -953,7 +976,7 @@ export default async function handler(req, res){
       const m = Math.max(1, Math.min(12, Number(req.query.month)||curM));
       const recs = await soql(ctx, `SELECT ContactName__c, ContactEmail__c, ContactPhone__c, Owner.Name, StageName, Amount, CloseDate, LeadSource FROM Opportunity WHERE ${VW[7].w}${VW[7].extra} AND CALENDAR_MONTH(CloseDate)=${m} ORDER BY CloseDate DESC`);
       const rows = (recs||[]).map(r => ({ nome:r.ContactName__c||'', email:r.ContactEmail__c||'', tel:r.ContactPhone__c||'', op:(r.Owner&&r.Owner.Name)||'', st:r.StageName||'', amt:r.Amount==null?null:+r.Amount, src:r.LeadSource||'', date:String(r.CloseDate||'').slice(0,10) }));
-      res.status(200).json({ month:m, year:YEAR, rows });
+      res.status(200).json({ month:m, year:ctx.anno, rows });
       return;
     }
 
@@ -965,7 +988,7 @@ export default async function handler(req, res){
         const recs = await soql(ctx, `SELECT ${field} v,COUNT(Id) t FROM Lead WHERE ${LB} AND ${field}!=null GROUP BY ${field} ORDER BY COUNT(Id) DESC LIMIT 300`);
         opts[key] = (recs||[]).map(r=>({ v:r.v||'', t:+(r.t||0) })).filter(x=>x.v!=='');
       }
-      res.status(200).json({ year:YEAR, opts });
+      res.status(200).json({ year:ctx.anno, opts });
       return;
     }
 
@@ -987,7 +1010,7 @@ export default async function handler(req, res){
         const recs = await soql(ctx, `SELECT ${g} m,COUNT(Id) t FROM ${from} WHERE ${VW[i].w}${VW[i].extra}${where} GROUP BY ${g}`);
         data[i] = buildMonthly(recs, 't', curM);
       }
-      res.status(200).json({ year:YEAR, data });
+      res.status(200).json({ year:ctx.anno, data });
       return;
     }
 
@@ -1025,7 +1048,7 @@ export default async function handler(req, res){
 
     // spesa ADV (Google Ads + Meta) — non blocca se non configurata o in errore
     let adspend = null;
-    try { adspend = await getAdSpend(YEAR); } catch(_e) { adspend = null; }
+    try { adspend = await getAdSpend(ctx.anno); } catch(_e) { adspend = null; }
     // previsione di fine mese: speso a ieri + budget giornaliero per i giorni che restano
     let prevAdv = null;
     try { prevAdv = await getAdPrevisione(); } catch(e) { prevAdv = { errors: { previsione: String(e && e.message || e) } }; }
@@ -1037,7 +1060,7 @@ export default async function handler(req, res){
     } catch(_e) { motiv = null; }
 
     res.status(200).json({
-      snapshot: today, curMonth: curM, year: YEAR, day0, dayN: n, prevAdv,
+      snapshot: today, curMonth: curM, year: ctx.anno, day0, dayN: n, prevAdv,
       real, fatturato, contratti, reopen,
       nuovi: split && split.nuovi, upsell: split && split.upsell, wonbrk: split && split.wonbrk,
       prodotti: split && split.prodotti,
