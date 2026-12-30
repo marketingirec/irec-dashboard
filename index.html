@@ -1376,8 +1376,10 @@ function qAnno(url){ return url + (url.indexOf("?")>=0 ? "&" : "?") + "anno=" + 
       var u=new URL(location.href); u.searchParams.delete("anno");
       if(u.toString()!==location.href) location.replace(u.toString()); else location.reload();
     });
+    /* Il booklet NON segue la tendina: /booklet e' il booklet 2026 e basta. Scriverci
+       sopra l'anno scelto sarebbe una didascalia falsa su un link che porta altrove. */
     var bl=document.getElementById("bookletLink");
-    if(bl) bl.firstChild.textContent="KPI Booklet "+ANNO_DASH+" ";
+    if(bl) bl.firstChild.textContent="KPI Booklet "+ANNO_DEFAULT_DASH+" ";
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", monta); else monta();
 })();
