@@ -1322,6 +1322,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
   </div>
   <div id="view-costi-dash" class="view" style="display:none">
     <div id="costiStato" style="font-size:13px;font-weight:560;margin:0 2px 16px;min-height:18px;color:var(--muted)"></div>
+    <div id="costiPromemoria" style="margin:0 2px 18px"></div>
     <section class="tiles" id="costiTiles"></section>
     <p class="hint" id="costiNota" style="margin:10px 2px 20px"></p>
 
@@ -1423,6 +1424,22 @@ function badgeAnno(){
   var a=document.getElementById("badgeAnnoIrec"); if(a)a.textContent=String(ANNO_DASH);
   var b=document.getElementById("badgeAnnoRf");   if(b)b.textContent="H2 "+ANNO_DASH;
 }
+/* Le stesse precauzioni servono per quello che la dashboard si tiene nel browser. Le chiavi
+   non avevano l'anno: aprendo il 2027, loadSnapshot() e rfLoad() ripescavano la cache del
+   2026 e riscrivevano i dati appena azzerati. La pagina si puliva e si risporcava un istante
+   dopo, senza un errore, senza una riga in console: solo i numeri del 2026 sotto
+   l'intestazione del 2027. Lo stesso valeva per i budget battuti a mano.
+   La chiave vecchia si continua a leggere, ma solo sull'anno di default: quei dati sono di
+   quell'anno e li' restano. Da adesso si scrive sempre e solo sulla chiave con l'anno. */
+function chiaveAnno(base){ return base + "_" + ANNO_DASH; }
+function leggiAnno(base){
+  var v=null;
+  try{ v = localStorage.getItem(chiaveAnno(base));
+       if(v==null && ANNO_DASH===ANNO_DEFAULT_DASH) v = localStorage.getItem(base); }catch(e){}
+  return v;
+}
+function scriviAnno(base, testo){ try{ localStorage.setItem(chiaveAnno(base), testo); }catch(e){} }
+
 function qAnno(url){ return url + (url.indexOf("?")>=0 ? "&" : "?") + "anno=" + ANNO_DASH; }
 /* La tendina. Elenca dal primo anno con dati fino al prossimo, cosi' a dicembre si puo'
    gia' guardare l'anno che arriva senza aspettare il 1 gennaio. */
@@ -2011,8 +2028,8 @@ var REVIEWS={
   rf_trustpilot:{count:[0,0,0,0,0,0,0,0,0,0,0,0],score:[0,0,0,0,0,0,0,0,0,0,0,0],nowR:4.5,nowN:155},  // attuale letto da Trustpilot 2026-09-07 (4,5 / 155 tot, 43 ultimi 12 mesi)
   rf_google:    {count:[0,0,0,0,0,0,0,0,0,0,0,0],score:[0,0,0,0,0,0,0,0,0,0,0,0],nowR:0,nowN:0}
 };
-function revLoad(){try{var s=localStorage.getItem("rev_data_v1");if(!s)return;var o=JSON.parse(s);["irec_google","rf_trustpilot","rf_google"].forEach(function(k){if(o[k]){if(Array.isArray(o[k].count))REVIEWS[k].count=o[k].count.slice(0,12);if(Array.isArray(o[k].score))REVIEWS[k].score=o[k].score.slice(0,12);if(o[k].nowR!=null)REVIEWS[k].nowR=o[k].nowR;if(o[k].nowN!=null)REVIEWS[k].nowN=o[k].nowN;}});}catch(e){}}
-function revSave(){try{localStorage.setItem("rev_data_v1",JSON.stringify(REVIEWS));}catch(e){}}
+function revLoad(){try{var s=leggiAnno("rev_data_v1");if(!s)return;var o=JSON.parse(s);["irec_google","rf_trustpilot","rf_google"].forEach(function(k){if(o[k]){if(Array.isArray(o[k].count))REVIEWS[k].count=o[k].count.slice(0,12);if(Array.isArray(o[k].score))REVIEWS[k].score=o[k].score.slice(0,12);if(o[k].nowR!=null)REVIEWS[k].nowR=o[k].nowR;if(o[k].nowN!=null)REVIEWS[k].nowN=o[k].nowN;}});}catch(e){}}
+function revSave(){try{scriviAnno("rev_data_v1",JSON.stringify(REVIEWS));}catch(e){}}
 function revStars(v){return v?(v.toLocaleString("it-IT",{minimumFractionDigits:1,maximumFractionDigits:1})+"&#9733;"):'<span class="muted">&mdash;</span>';}
 function renderRevNow(elId,src){var el=document.getElementById(elId);if(!el)return;var d=REVIEWS[src];
   el.innerHTML='Attuale: <span class="revcell" data-src="'+src+'" data-metric="nowR" data-m="-1" style="cursor:pointer;font-weight:680;color:var(--ink);border-bottom:1px dashed var(--muted)">'+(d.nowR?d.nowR.toLocaleString("it-IT",{minimumFractionDigits:1,maximumFractionDigits:1}):"&mdash;")+'</span>&#9733; &middot; <span class="revcell" data-src="'+src+'" data-metric="nowN" data-m="-1" style="cursor:pointer;font-weight:680;color:var(--ink);border-bottom:1px dashed var(--muted)">'+(d.nowN?nf(d.nowN):"&mdash;")+'</span> recensioni totali';
@@ -2378,6 +2395,21 @@ var BUD2027 = (function(){
    quindi window["RF_ONLINE"] crea un'altra cosa e non tocca la variabile vera. Un ciclo
    del genere non da' errori e non fa niente - il modo peggiore di sbagliare. */
 function Z12(){ return [0,0,0,0,0,0,0,0,0,0,0,0]; }
+function N12(){ return [null,null,null,null,null,null,null,null,null,null,null,null]; }
+function ZN(a){ return (a||[]).map(function(){ return 0; }); }
+/* Svuota una struttura "oggetto di serie" senza cambiarne la forma: le chiavi restano, i
+   numeri spariscono. Cambiare la forma romperebbe il codice che la legge; toglierle i
+   numeri e basta e' esattamente quello che serve a un anno che non e' ancora cominciato. */
+function svuotaSerie(o){
+  var out={};
+  Object.keys(o||{}).forEach(function(k){
+    var v=o[k];
+    if(Array.isArray(v)) out[k]=v.map(function(x){ return (typeof x==="number") ? null : (x&&typeof x==="object" ? svuotaSerie(x) : x); });
+    else if(v && typeof v==="object") out[k]=svuotaSerie(v);
+    else out[k]=(typeof v==="number") ? 0 : v;
+  });
+  return out;
+}
 if(ANNO_DASH!==ANNO_DEFAULT_DASH){
   ADV_GOOGLE_LEADS=Z12(); ADV_GOOGLE_VEND=Z12(); ADV_META_LEADS=Z12(); ADV_META_VEND=Z12();
   IREC_GOOGLE_REAL=Z12(); IREC_META_REAL=Z12(); RF_GOOGLE_REAL=Z12(); RF_META_REAL=Z12();
@@ -2388,6 +2420,39 @@ if(ANNO_DASH!==ANNO_DEFAULT_DASH){
   RF_WAL_ORD=Z12(); RF_WAL_VAL=Z12(); RF_WAL_SF_ORD=Z12(); RF_WAL_SF_VAL=Z12();
   RF_ORDERS=[[],[],[],[],[],[],[],[],[],[],[],[]];   // dettaglio ordini per mese
   ADV_FATT={ irec:{}, rf:{} };                        // nessun mese ancora fatturato
+
+  /* --- La parte che mancava, e che e' il motivo per cui il 2027 mostrava numeri veri del
+     2026. Sopra erano azzerate solo le serie ADV e RF; il funnel IREC, le serie giornaliere
+     e tutti i dettagli no. Il risultato: "Lead entrati 30" (era DTOT[0], il 1 gennaio 2026),
+     "Chiusi vinti 21" e "Venduto YTD 124.257,28" su un anno in cui non e' ancora successo
+     niente. Nessun errore a schermo: solo numeri sbagliati scritti con sicurezza.
+     Regola: null per le misure mensili, perche' in questo file null significa gia' "mese
+     futuro, nessun dato" ed e' cosi' che il resto del codice lo legge; zero dove il codice
+     si aspetta un numero e basta. */
+  REAL.general.forEach(function(r){ r.data = N12(); });
+  FATTURATO=N12(); CONTRATTI=N12(); NUOVI=N12(); UPSELL=N12();
+  DTOT=ZN(DTOT); DMQL=ZN(DMQL); DWON=ZN(DWON); DFAT=ZN(DFAT);
+  SCARTO2.forEach(function(r){ r.data=Z12(); });
+  OPPSCARTO.forEach(function(r){ r.data=Z12(); });
+  SCARTO2_NON=Z12(); SCARTO2_TOT=Z12();
+  REOPEN_DATA = REOPEN_DATA.map(function(){ return N12(); });
+  /* Attenzione alle righe null: qui un mese futuro e' scritto come null, non come riga di
+     zeri, e un .map() dentro il null fa saltare tutta la pagina. */
+  var svuotaMeta = function(a){ return (a||[]).map(function(r){ return Array.isArray(r) ? r.map(function(){ return 0; }) : r; }); };
+  META_DICUI_IREC = svuotaMeta(META_DICUI_IREC);
+  META_DICUI_RF   = svuotaMeta(META_DICUI_RF);
+  BYSRC={year:ANNO_DASH, month:0, rows:[]};
+  BYOP ={year:ANNO_DASH, month:0, rows:[]};
+  BYTMK={year:ANNO_DASH, month:0, rows:[]};
+  RF_AND12   = svuotaSerie(RF_AND12);
+  RF_COHORT  = svuotaSerie(RF_COHORT);
+  RF_COMPORT = svuotaSerie(RF_COMPORT);
+  REVIEWS    = svuotaSerie(REVIEWS);
+  RF_UTM={};                                          // sorgenti per mese: nessun mese ancora
+  /* RF_BOOKLET e COD_SEED NON si possono pulire qui: sono dichiarate piu' in basso nel file
+     (righe ~4560 e ~5000). Per via dell'hoisting qui valgono undefined, e la loro
+     dichiarazione piu' sotto riscriverebbe comunque qualunque cosa si scrivesse adesso.
+     Hanno una seconda passata, subito dopo che esistono. */
   /* RF_OPERATORI resta: sono i nomi dei venditori, non numeri del 2026; i loro valori
      arrivano dal live. */
   /* Controllo a voce alta. Se una serie del 2026 e' sopravvissuta, meglio vederlo scritto
@@ -2397,7 +2462,15 @@ if(ANNO_DASH!==ANNO_DEFAULT_DASH){
     [["RF_ONLINE",RF_ONLINE],["RF_OFFLINE",RF_OFFLINE],["RF_PARTNER",RF_PARTNER],
      ["IREC_META_REAL",IREC_META_REAL],["IREC_GOOGLE_REAL",IREC_GOOGLE_REAL],
      ["RF_ADV_META",RF_ADV_META],["RF_ADV_GOOGLE",RF_ADV_GOOGLE],
-     ["RF_ORD_ONLINE",RF_ORD_ONLINE],["RF_WAL_VAL",RF_WAL_VAL]].forEach(function(p){
+     ["RF_ORD_ONLINE",RF_ORD_ONLINE],["RF_WAL_VAL",RF_WAL_VAL],
+     /* Aggiunte dopo aver scoperto che il 2027 mostrava il funnel del 2026: sono queste
+        che producevano i numeri plausibili e sbagliati. */
+     ["REAL.lead",REAL.general[0].data],["REAL.chiusi",REAL.general[7].data],
+     ["FATTURATO",FATTURATO],["CONTRATTI",CONTRATTI],["NUOVI",NUOVI],["UPSELL",UPSELL],
+     ["DTOT",DTOT],["DMQL",DMQL],["DWON",DWON],["DFAT",DFAT],
+     ["SCARTO2_TOT",SCARTO2_TOT],["SCARTO2_NON",SCARTO2_NON],
+     ["RF_AND12.online",RF_AND12.online],
+     ["RF_COHORT.acq",RF_COHORT.acq],["RF_COMPORT.newC",RF_COMPORT.newC]].forEach(function(p){
       var tot=0; for(var k=0;k<p[1].length;k++) tot+=(p[1][k]||0);
       if(tot) resti.push(p[0]+"="+tot);
     });
@@ -2443,7 +2516,7 @@ function forecastGrid(){var o={};REAL.general.forEach(function(r,i){o[r.voce]=FO
 function load(){
   // ADV real IREC = Meta + Google (dove almeno uno e' importato); null se nessuno dei due
   var def={general:forecastGrid(),adv:IREC_META_REAL.map(function(mv,i){var g=IREC_GOOGLE_REAL[i];return (mv==null&&g==null)?null:((mv||0)+(g||0));}),advBud:SPESA_BUD.slice()};
-  try{var s=localStorage.getItem("irec_budget_v3");if(s){var p=JSON.parse(s);
+  try{var s=leggiAnno("irec_budget_v3");if(s){var p=JSON.parse(s);
     if(p.general)Object.keys(def.general).forEach(function(k){if(p.general[k])def.general[k]=p.general[k];});
     // merge: il salvato vale solo dove non c'e' un dato importato. I mesi con Meta/Google
     // importati (o presi dalla fattura) non sono editabili, quindi una copia locale vecchia
@@ -2454,7 +2527,7 @@ function load(){
     if(p.advBud)def.advBud=p.advBud;}}catch(e){}
   return def;
 }
-function persist(){try{localStorage.setItem("irec_budget_v3",JSON.stringify(BUDGET));}catch(e){}}
+function persist(){try{scriviAnno("irec_budget_v3",JSON.stringify(BUDGET));}catch(e){}}
 function resetForecast(){BUDGET.general=forecastGrid();BUDGET.advBud=SPESA_BUD.slice();persist();renderAll();}
 
 /* ---------- FORMAT ---------- */
@@ -4344,8 +4417,8 @@ async function refreshRF(){
   }catch(e){ rfStatus("Errore durante l'aggiornamento RF."); allGroupsReady(); }
   if(icon)icon.className=""; if(btn)btn.disabled=false;
 }
-function rfPersist(){ try{ localStorage.setItem("rf_data_v16", JSON.stringify({on:RF_ONLINE,of:RF_OFFLINE,pa:RF_PARTNER,onP:RF_ONLINE_PEND,ofP:RF_OFFLINE_PEND,paP:RF_PARTNER_PEND,ge:RF_ONLINE_GEST,ordOn:RF_ORD_ONLINE,ordOff:RF_ORD_OFFLINE,ordPa:RF_ORD_PARTNER,odt:RF_ORDERS,aMe:RF_ADV_META,aGo:RF_ADV_GOOGLE,aAl:RF_ADV_ALTRI,aEx:RF_ADV_EXTRA,aEv:RF_ADV_EVENTI})); }catch(e){} }
-function rfLoad(){ try{ var d=JSON.parse(localStorage.getItem("rf_data_v16")||"null"); if(d){ if(d.on)RF_ONLINE=d.on; if(d.of)RF_OFFLINE=d.of; if(d.pa)RF_PARTNER=d.pa; if(d.onP)RF_ONLINE_PEND=d.onP; if(d.ofP)RF_OFFLINE_PEND=d.ofP; if(d.paP)RF_PARTNER_PEND=d.paP; if(d.ge)RF_ONLINE_GEST=d.ge; if(d.ordOn)RF_ORD_ONLINE=d.ordOn; if(d.ordOff)RF_ORD_OFFLINE=d.ordOff; if(d.ordPa)RF_ORD_PARTNER=d.ordPa; if(d.odt)RF_ORDERS=d.odt; if(d.aMe)RF_ADV_META=d.aMe; if(d.aGo)RF_ADV_GOOGLE=d.aGo; if(d.aAl)RF_ADV_ALTRI=d.aAl; if(d.aEx)RF_ADV_EXTRA=d.aEx; if(d.aEv)RF_ADV_EVENTI=d.aEv; }
+function rfPersist(){ try{ scriviAnno("rf_data_v16", JSON.stringify({on:RF_ONLINE,of:RF_OFFLINE,pa:RF_PARTNER,onP:RF_ONLINE_PEND,ofP:RF_OFFLINE_PEND,paP:RF_PARTNER_PEND,ge:RF_ONLINE_GEST,ordOn:RF_ORD_ONLINE,ordOff:RF_ORD_OFFLINE,ordPa:RF_ORD_PARTNER,odt:RF_ORDERS,aMe:RF_ADV_META,aGo:RF_ADV_GOOGLE,aAl:RF_ADV_ALTRI,aEx:RF_ADV_EXTRA,aEv:RF_ADV_EVENTI})); }catch(e){} }
+function rfLoad(){ try{ var d=JSON.parse(leggiAnno("rf_data_v16")||"null"); if(d){ if(d.on)RF_ONLINE=d.on; if(d.of)RF_OFFLINE=d.of; if(d.pa)RF_PARTNER=d.pa; if(d.onP)RF_ONLINE_PEND=d.onP; if(d.ofP)RF_OFFLINE_PEND=d.ofP; if(d.paP)RF_PARTNER_PEND=d.paP; if(d.ge)RF_ONLINE_GEST=d.ge; if(d.ordOn)RF_ORD_ONLINE=d.ordOn; if(d.ordOff)RF_ORD_OFFLINE=d.ordOff; if(d.ordPa)RF_ORD_PARTNER=d.ordPa; if(d.odt)RF_ORDERS=d.odt; if(d.aMe)RF_ADV_META=d.aMe; if(d.aGo)RF_ADV_GOOGLE=d.aGo; if(d.aAl)RF_ADV_ALTRI=d.aAl; if(d.aEx)RF_ADV_EXTRA=d.aEx; if(d.aEv)RF_ADV_EVENTI=d.aEv; }
     // i mesi Meta importati vincono sempre sui valori salvati a mano (sola lettura, al centesimo)
     for(var mi=0;mi<12;mi++){if(RF_META_REAL[mi]!=null)RF_ADV_META[mi]=RF_META_REAL[mi]; if(RF_GOOGLE_REAL[mi]!=null)RF_ADV_GOOGLE[mi]=RF_GOOGLE_REAL[mi];}
   }catch(e){} }
@@ -5264,16 +5337,36 @@ function allGroupsReady(){groupReady={general:true,marketing:true,tmk:true,sales
    cosi' quando il forecast arrivera' c'e' gia' dove metterlo; finche' e' vuota, Delta e
    percentuali restano un trattino invece di fingere uno scostamento. */
 var INC=null, INC_ERR="", INC_INCORSO=false, incMese=Math.max(0,CUR_MONTH-1), INC_BUD={};
-try{INC_BUD=JSON.parse(localStorage.getItem("incassi_budget")||"{}")||{};}catch(e){INC_BUD={};}
-function incSalvaBud(){try{localStorage.setItem("incassi_budget",JSON.stringify(INC_BUD));}catch(e){}}
+try{INC_BUD=JSON.parse(leggiAnno("incassi_budget")||"{}")||{};}catch(e){INC_BUD={};}
+function incSalvaBud(){try{scriviAnno("incassi_budget",JSON.stringify(INC_BUD));}catch(e){}}
 /* I paganti al 31esimo giorno non stanno in Salesforce: il trial diventa pagante fuori dal CRM,
    quindi questa riga si scrive a mano, un numero per mese. Resta sul browser di chi la scrive,
    come il budget: quando i numeri saranno stabili vanno scritti nel codice, altrimenti
    esistono su un computer solo. */
 var INC_PAG=[null,null,null,null,null,null,null,null,null,null,null,null];
-try{var _p=JSON.parse(localStorage.getItem("incassi_paganti")||"null");
+/* I paganti si scrivono a mano e restano nel browser. La chiave era "incassi_paganti",
+   senza anno: con due anni vivi, i numeri battuti sul 2026 sarebbero ricomparsi sul 2027
+   come se fossero suoi. Adesso la chiave porta l'anno. La vecchia chiave si legge ancora,
+   ma solo sul 2026: quei numeri sono del 2026 e li' devono restare. */
+try{var _p=JSON.parse(leggiAnno("incassi_paganti")||"null");
     if(_p&&_p.length===12)INC_PAG=_p;}catch(e){}
-function incSalvaPag(){try{localStorage.setItem("incassi_paganti",JSON.stringify(INC_PAG));}catch(e){}}
+function incSalvaPag(){ scriviAnno("incassi_paganti", JSON.stringify(INC_PAG)); }
+
+/* Seconda passata della pulizia: le strutture dichiarate troppo in basso per entrare in
+   quella di riga ~2400. Qui esistono davvero, quindi azzerarle funziona. */
+if(ANNO_DASH!==ANNO_DEFAULT_DASH){
+  RF_BOOKLET = svuotaSerie(RF_BOOKLET);
+  COD_SEED   = { al:null, mesi:{} };
+  (function(){
+    var resti=[];
+    [["RF_BOOKLET.online",RF_BOOKLET.online],["COD_SEED.mesi",COD_SEED.mesi&&COD_SEED.mesi.n]].forEach(function(p){
+      var a=p[1]; if(!a) return; var tot=0;
+      for(var k=0;k<a.length;k++) tot+=(a[k]||0);
+      if(tot) resti.push(p[0]+"="+tot);
+    });
+    if(resti.length) console.error("Anno "+ANNO_DASH+": seconda passata, dati "+ANNO_DEFAULT_DASH+" non azzerati -> "+resti.join(", "));
+  })();
+}
 /* ---------- Incassi: spaccato per famiglia di campagna (quattro famiglie) ----------
    Due card dentro la Dashboard di Incassi: il funnel col Real diviso per famiglia, e sotto
    l'elenco delle campagne vere che ci stanno dentro. Erano una vista a parte (#incassi/campagne);
@@ -6328,6 +6421,77 @@ async function caricaCosti(){
   }
 }
 
+/* Promemoria in cima alla vista. Due cose che la tabella piu' in basso dice, ma dette
+   troppo tardi: chi apre questa pagina vuole sapere prima di tutto che cosa si spegne se
+   nessuno fa niente, e che cosa e' gia' stato deciso di spegnere.
+   I rinnovi a mano sono i soli dove la dimenticanza costa davvero: gli altri si rinnovano
+   da soli, al massimo si paga; questi scadono e il servizio muore. Per questo stanno in
+   alto, con i giorni che mancano, e un rinnovo gia' scaduto grida invece di sussurrare.
+   Le dismissioni sono l'altra meta': sono decisioni gia' prese, e sono il motivo per cui
+   il 2027 costa meno del 2026. Senza questa riga il risparmio sembra un errore di conto. */
+function renderCostiPromemoria(){
+  var box = document.getElementById("costiPromemoria"); if(!box || !COSTI) return;
+  var S = COSTI.servizi || [];
+  var isoOggi = new Date().toISOString().slice(0,10);
+  var gg = function(iso){ return Math.round((new Date(iso) - new Date(isoOggi))/86400000); };
+
+  var man = S.filter(function(x){ return x.manuale && x.stato !== "dismesso"; })
+             .sort(function(a,b){ if(!a.prossimaData) return 1; if(!b.prossimaData) return -1;
+                                  return a.prossimaData < b.prossimaData ? -1 : 1; });
+  var dis = S.filter(function(x){ return x.stato === "dismesso"; });
+  var spesoDis = Math.round(dis.reduce(function(t,x){ return t + (x.effettivo2026 || 0); },0)*100)/100;
+  var grossi = dis.slice().sort(function(a,b){ return (b.effettivo2026||0)-(a.effettivo2026||0); }).slice(0,3);
+
+  if(!man.length && !dis.length){ box.innerHTML = ""; return; }
+
+  var col = function(titolo, corpo, colore){
+    return "<div style=\"flex:1 1 280px;min-width:260px\">"
+      + "<div style=\"font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:"+colore+";margin-bottom:8px\">"+titolo+"</div>"
+      + corpo + "</div>";
+  };
+
+  var hm = "";
+  if(!man.length){
+    hm = "<p class='hint' style='margin:0'>Nessun servizio da rinnovare a mano.</p>";
+  } else {
+    hm = "<div style='display:flex;flex-direction:column;gap:8px'>";
+    man.forEach(function(x){
+      var quando, tono;
+      if(!x.prossimaData){ quando = "data da definire"; tono = "var(--muted)"; }
+      else {
+        var g = gg(x.prossimaData);
+        tono = g < 0 ? "var(--bad)" : (g <= 30 ? "var(--warn)" : "var(--muted)");
+        quando = costiData(x.prossimaData) + " &middot; "
+               + (g < 0 ? ("<b>scaduto da "+Math.abs(g)+(Math.abs(g)===1?" giorno":" giorni")+"</b>")
+                        : (g === 0 ? "<b>oggi</b>" : ("fra "+g+(g===1?" giorno":" giorni"))));
+      }
+      hm += "<div style='border-left:3px solid "+tono+";padding-left:10px'>"
+          + "<div style='font-size:13px;font-weight:600'>"+esc(x.servizio)+"</div>"
+          + "<div style='font-size:12px;color:"+tono+"'>"+quando
+          + (x.costo!=null ? (" &middot; "+costiEur(x.costo)) : "") + "</div></div>";
+    });
+    hm += "</div><p class='hint' style='margin:10px 0 0'>Questi non si rinnovano da soli: se nessuno li paga, si spengono.</p>";
+  }
+
+  var hd = "";
+  if(!dis.length){
+    hd = "<p class='hint' style='margin:0'>Nessuna dismissione registrata.</p>";
+  } else {
+    hd = "<div style='font-size:13px'><b>"+nf(dis.length)+"</b> servizi gi&agrave; decisi come <b>disattivi nel 2027</b>: "
+       + "nel 2026 sono costati <b>"+costiEur(spesoDis)+"</b>, che nel 2027 non si pagano pi&ugrave;.</div>"
+       + "<div style='font-size:12px;color:var(--muted);margin-top:8px'>I pi&ugrave; pesanti: "
+       + grossi.map(function(x){ return esc(x.servizio.replace(/\s*\(.*$/,"")) + " " + costiEur(x.effettivo2026); }).join(" &middot; ")
+       + ".</div>"
+       + "<p class='hint' style='margin:10px 0 0'>Sono decisioni gi&agrave; prese, non proposte: filtra la tabella in fondo su <b>dismesso</b> per vederli tutti.</p>";
+  }
+
+  box.innerHTML = "<div class='card'><div class='card-b' style='padding:16px 18px'>"
+    + "<div style='display:flex;flex-wrap:wrap;gap:26px'>"
+    + col("Da rinnovare a mano", hm, "var(--bad)")
+    + col("Dismissioni gi&agrave; decise", hd, "var(--muted)")
+    + "</div></div></div>";
+}
+
 function renderCosti(){
   if(!COSTI) return;
   var d = COSTI, st = document.getElementById("costiStato");
@@ -6348,6 +6512,7 @@ function renderCosti(){
     + costiTile("2027 vs 2026",   (diff==null?"&mdash;":eur(diff)), "sul previsto, non sull'effettivo")
     + costiTile("Servizi attivi", nf(d.conteggi.attivi), d.conteggi.dismessi+" dismessi &middot; "+d.conteggi.unaTantum+" una tantum");
   document.getElementById("costiTiles").innerHTML = tiles;
+  renderCostiPromemoria();
   document.getElementById("costiNota").innerHTML =
     "Importi <b>IVA inclusa</b>: il budget 2027 e' IVA esclusa, non si sommano. "
     + "Il confronto 2027 vs 2026 e' sul <b>previsto</b> di inizio anno, non sull'effettivo: "
@@ -6832,7 +6997,7 @@ function updBadge(){var b=document.getElementById("snapBadge");if(!b)return;
   else{b.innerHTML='<span class="dot warn"></span>Ultimo dato: '+SNAPSHOT.split("-").reverse().join("/")+' (snapshot)';}}
 // Persistenza dell'ultimo aggiornamento: cosi all'apertura si vedono subito i numeri dell'ultimo refresh
 function saveSnapshot(){try{
-  localStorage.setItem("irec_data_v2", JSON.stringify({
+  scriviAnno("irec_data_v2", JSON.stringify({
     real: REAL.general.map(function(r){return r.data;}),
     reopen: REAL.reopen.map(function(r){return r.data;}),
     fatturato: FATTURATO, contratti: CONTRATTI,
@@ -6843,7 +7008,7 @@ function saveSnapshot(){try{
   }));
 }catch(e){}}
 function loadSnapshot(){try{
-  var s=localStorage.getItem("irec_data_v2"); if(!s)return;
+  var s=leggiAnno("irec_data_v2"); if(!s)return;
   var d=JSON.parse(s);
   if(d.real){for(var k=0;k<8;k++){if(d.real[k])REAL.general[k].data=d.real[k];}}
   if(d.reopen){for(var k2=0;k2<8;k2++){if(d.reopen[k2])REAL.reopen[k2].data=d.reopen[k2];}}
