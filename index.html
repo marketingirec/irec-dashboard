@@ -334,6 +334,9 @@
 
   <div id="refreshBar" style="display:none;height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin:0 0 10px"><div id="refreshBarFill" style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>
   <div id="refreshStatus" style="font-size:13px;font-weight:560;margin:0 2px 4px;min-height:18px"></div>
+  <!-- Perche' su un anno non ancora cominciato si vedono zeri dappertutto. Sta fuori da
+       #refreshStatus apposta: quello lo riscrive ogni aggiornamento, questo deve restare. -->
+  <div id="annoFuturoNota" style="display:none;font-size:13px;font-weight:560;margin:0 2px 10px;padding:9px 12px;border-radius:9px;background:var(--surface-2);color:var(--muted);border-left:3px solid var(--warn)"></div>
   <div id="refreshStatusRF" style="font-size:13px;font-weight:560;margin:0 2px 14px;min-height:0;color:var(--good)"></div>
   <div id="failDetails" style="display:none;margin:0 2px 14px"></div>
 
@@ -1432,6 +1435,19 @@ function badgeAnno(){
      residuo ha senso solo sulla vita intera del cliente. E' una scelta, ma su un anno che
      non e' quello in corso la tabella mostra cifre di un altro periodo senza dirlo: chi la
      guarda sulla tab 2027 non ha modo di accorgersene. Quindi lo si dice. */
+  /* Sul 2027 ogni tile dice 0 e ogni grafico e' piatto. E' giusto - l'anno non e'
+     cominciato - ma a schermo e' indistinguibile da una dashboard rotta, e la prima
+     reazione di chiunque e' pensare che i dati non siano arrivati. Una riga lo dice. */
+  var af=document.getElementById("annoFuturoNota");
+  if(af){
+    var oggiA=new Date().getFullYear();
+    if(ANNO_DASH>oggiA){
+      af.innerHTML="Il <b>"+ANNO_DASH+"</b> non e' ancora cominciato: qui trovi solo i numeri di <b>budget</b>. "
+                 + "Tutto quello che e' <i>real</i> e' a zero perche' non e' ancora successo, non perche' manchi il dato. "
+                 + "Si riempira' da solo con l'anno.";
+      af.style.display="";
+    } else af.style.display="none";
+  }
   var wa=document.getElementById("walAvvisoAnno");
   if(wa){
     if(ANNO_DASH!==new Date().getFullYear()){
