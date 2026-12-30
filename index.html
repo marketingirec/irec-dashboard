@@ -2144,6 +2144,123 @@ var RFB={
   aovTot:[null,null,null,null,null,null,199.51,199.51,199.51,199.51,199.51,199.51]
 };
 var RF_ADV_MAP={meta:null,google:null,altri:null,extra:null,eventi:null}; // riempita a runtime in renderRF
+
+/* ================= BUDGET 2027 (scenario NORMAL) =================================
+   Fonte: "Budget Marketing 2027 MATRIX - versione 24 dicembre 2026 (allineata al
+   finance)", fogli "IREC W-N-B marketing", "RF W-N-B marketing" e
+   "Incassi W-N-B (FE) marketing", sezione Scenario NORMAL di ciascuno.
+   Normal perche' e' lo scenario dichiarato attivo nel budget; Worst e Best stanno
+   negli stessi fogli e si potranno aggiungere come scelta.
+
+   Si attiva da solo quando la dashboard passa al 2027: ANNO_DASH viene da DAY0, che
+   e' gia' l'anno dei dati. Finche' DAY0 dice 2026 qui non succede niente, cosi' il
+   budget in produzione non si muove prima di gennaio.
+
+   Totali annui dalla riconciliazione finance: ADV IREC 167.000, ADV RF 100.750,
+   ADV Incassi 33.000, chiusi vinti IREC 587, venduto FE 48.695, fatturato RF 367.738.
+   Sommando i mesi si puo' sbagliare di qualche unita' sulle righe di funnel: il foglio
+   arrotonda ogni mese e fa il totale sui valori non arrotondati. Il budget mensile e'
+   quello scritto nel foglio, non il totale diviso dodici. */
+var ANNO_DASH = +String(DAY0).slice(0,4);
+var BUD2027 = (function(){
+  var M=function(a){return a.slice();};
+  /* IREC - ADV: il foglio tiene Google, Meta e la fee del 2,5% in tre colonne, e
+     ADV Irec e' la somma delle tre. La dashboard vuole Meta+Google = totale, quindi
+     la fee si spalma sui due in proporzione invece di finire tutta su uno dei due. */
+  var g =[2100,2100,2100,2100,2100,2100,2100,1450,2100,2100,2100,1750];
+  var me=[12046,12046,12046,12046,12046,12046,12046,8306,12046,12046,12046,9957];
+  var fee=[354,354,354,354,354,354,354,244,354,354,354,293];
+  var advTot=[], advG=[], advM=[];
+  for(var i=0;i<12;i++){
+    var base=g[i]+me[i], t=base+fee[i];
+    advTot.push(t);
+    advG.push(Math.round((g[i]+fee[i]*(g[i]/base))*100)/100);
+    advM.push(Math.round((me[i]+fee[i]*(me[i]/base))*100)/100);
+  }
+  // RF - fatturato e ADV
+  var rfOn =[29952,27623,29793,25566,30811,25820,26793,7832,19025,30974,20640,21896];
+  var rfOff=[4695,4330,4670,4008,4830,4047,4200,1228,2982,4855,3235,3432];
+  var rfPar=[2000,3000,2500,1000,4000,1000,1000,500,3000,4000,2000,500];
+  var rfOrdOn =[156,144,155,133,161,135,140,41,99,161,108,114];
+  var rfOrdOff=[20,19,20,17,21,18,18,5,13,21,14,15];
+  var rfSpont=[21128,19485,21016,18034,21734,18213,18899,5525,13420,21849,14560,15446];
+  var rfGuid =[8824,8138,8777,7532,9077,7607,7893,2307,5605,9125,6081,6451];
+  var rfG=[5700,5000,6200,5200,5850,5550,5150,1350,5300,5750,5950,4900];
+  var rfM=[2446,2171,3654,2215,3516,2352,2216,601,3237,2494,3514,2124];
+  var rfFee=[204,179,246,185,234,198,184,49,213,206,236,176];
+  var rfLeadGen=[1000,1000,1000,1000,1000,1000,0,0,0,0,0,0];   // test Lead Gen, solo gen-giu
+  /* fee e Lead Gen vanno in "altri" e non in "extra": il MER a budget del foglio e'
+     calcolato sull'ADV totale, e in questa dashboard la base del MER e' meta+google+altri
+     mentre "extra" ne resta fuori. Messi in extra, il MER a budget non tornerebbe. */
+  var rfAltri=[], rfAov=[];
+  for(var j=0;j<12;j++){
+    rfAltri.push(rfFee[j]+rfLeadGen[j]);
+    var ord=rfOrdOn[j]+rfOrdOff[j];
+    rfAov.push(ord?Math.round((rfOn[j]+rfOff[j])/ord*100)/100:null);
+  }
+  return {
+    irec:{
+      /* Il foglio non ha la colonna "Contattabili TMK": la nota dello scenario Normal
+         dichiara 23,75% dei lead, e questa riga e' ricavata da li'. E' l'unico numero
+         non letto direttamente dal foglio: se Daniele aggiunge la colonna, va sostituita. */
+      funnel:[
+        [729,729,729,729,729,729,729,503,729,729,729,603],       // Totali entrati
+        [497,497,497,497,497,497,497,342,497,497,497,411],       // In target da Policy (68,10%)
+        [402,402,402,402,402,402,402,278,402,402,402,333],       // In target criteri sec. TMK (55,20%)
+        [173,173,173,173,173,173,173,119,173,173,173,143],       // Contattabili TMK (23,75%, ricavata)
+        [122,122,122,122,122,122,122,84,122,122,122,101],        // MQL (16,70%)
+        [80,80,80,80,80,80,80,55,80,80,80,66],                   // SQL (10,95%)
+        [78,78,78,78,78,78,78,54,78,78,78,65],                   // Trattative (10,75%)
+        [51,51,51,51,51,51,51,35,51,51,51,42]                    // Chiusi vinti (7,00%)
+      ],
+      pct:[100,68.10,55.20,23.75,16.70,10.95,10.75,7.00],
+      adv:advTot, advMeta:advM, advGoogle:advG,
+      venduto:[4228,4228,4228,4228,4228,4228,4228,2916,4228,4228,4228,3499],   // venduto front end
+      chiusiFe:[4,4,4,4,4,4,4,3,4,4,4,3],
+      src:"Budget Marketing 2027 MATRIX &middot; scenario NORMAL"
+    },
+    rf:{ online:M(rfOn), offline:M(rfOff), partner:M(rfPar),
+         advMeta:M(rfM), advGoogle:M(rfG), advAltri:rfAltri,
+         advExtra:[0,0,0,0,0,0,0,0,0,0,0,0], eventi:[0,0,0,0,0,0,0,0,0,0,0,0],
+         ordOnline:M(rfOrdOn), ordOffline:M(rfOrdOff),
+         spont:M(rfSpont), guid:M(rfGuid), aovTot:rfAov,
+         leadGen:M(rfLeadGen), merObiettivo:365 },
+    /* Incassi Intelligenti front-end. Finora la dashboard diceva che un budget non
+       c'era e lo faceva scrivere a mano, browser per browser: adesso c'e'. I dati
+       stanno qui pronti; la colonna Budget di quella tab va ancora agganciata. */
+    incassiFe:{
+      adv:[3000,3000,3000,3000,3000,3000,3000,3000,3000,3000,3000,0],
+      evento:[0,0,0,0,0,0,0,0,0,2496,0,0],                       // quota 50% evento fisico di ottobre
+      abbonati:[null,9,17,24,31,37,42,47,51,55,60,63],
+      mrr:[null,853,1621,2312,2935,3494,3998,4452,4809,5181,5733,6013],
+      lead:[176,176,176,176,176,176,176,176,176,176,176,null],
+      trial:[19,19,19,19,19,19,19,18,19,23,19,6],
+      nuoviPaganti:[null,9,9,9,9,9,9,9,8,9,11,9],
+      prezzoMedio:95, churn:0.10, crTrialPagante:0.48, costoPerLead:17
+    }
+  };
+})();
+/* L'aggancio. Una riga per struttura, cosi' si vede cosa cambia e cosa no. */
+if(ANNO_DASH===2027){
+  FORECAST_GEN     = BUD2027.irec.funnel;
+  PCT_BUD          = BUD2027.irec.pct;
+  SPESA_BUD        = BUD2027.irec.adv;
+  SPESA_BUD_META   = BUD2027.irec.advMeta;
+  SPESA_BUD_GOOGLE = BUD2027.irec.advGoogle;
+  VENDUTO_BUD      = BUD2027.irec.venduto;
+  BUDGET_SRC       = BUD2027.irec.src;
+  RF_BUD_ONLINE    = BUD2027.rf.online;
+  RF_BUD_OFFLINE   = BUD2027.rf.offline;
+  RF_BUD_PARTNER   = BUD2027.rf.partner;
+  RFB.advMeta=BUD2027.rf.advMeta; RFB.advGoogle=BUD2027.rf.advGoogle; RFB.advAltri=BUD2027.rf.advAltri;
+  RFB.advExtra=BUD2027.rf.advExtra; RFB.eventi=BUD2027.rf.eventi;
+  RFB.ordOnline=BUD2027.rf.ordOnline; RFB.ordOffline=BUD2027.rf.ordOffline;
+  RFB.spont=BUD2027.rf.spont; RFB.guid=BUD2027.rf.guid; RFB.aovTot=BUD2027.rf.aovTot;
+  /* "Venduto operatori" a budget nel 2027 non c'e': il foglio divide l'online in
+     spontaneo e guidato, non per persona. Lasciarlo del 2026 sarebbe peggio. */
+  RFB.operatori=[null,null,null,null,null,null,null,null,null,null,null,null];
+}
+
 var rfMonthSel = (CUR_MONTH>=1 && CUR_MONTH<=12) ? (CUR_MONTH-1) : 0;
 function rfBudTot(i){var a=RF_BUD_ONLINE[i],b=RF_BUD_OFFLINE[i],c=RF_BUD_PARTNER[i]; if(a==null&&b==null&&c==null)return null; return (a||0)+(b||0)+(c||0);}
 
