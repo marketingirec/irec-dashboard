@@ -64,7 +64,7 @@ function righeCsv(testo){
    mensile conta il giorno ricorrente e non la data scritta nella nota, che e' quella
    dell'ultimo addebito e quindi gia' passata: Claude ha "prossimo addebito 11/12/2026",
    ma a gennaio la risposta giusta e' l'11 gennaio, non una data dell'anno scorso. */
-function prossimaData(oggi, dataEsplicita, giorno){
+function prossimaData(oggi, dataEsplicita, giorno, volteAnno){
   /* La data si compone a mano invece di passare da toISOString: quello converte in UTC, e
      l'Italia e' avanti di un'ora, quindi la mezzanotte del 5 diventava le 23 del 4 e tutte
      le scadenze uscivano con un giorno di anticipo. */
@@ -79,6 +79,22 @@ function prossimaData(oggi, dataEsplicita, giorno){
     return iso(a, m, Math.min(giorno, ultimo));
   }
   if(dataEsplicita && dataEsplicita >= oggiIso) return dataEsplicita;
+  /* Data esplicita gia' passata. Capita appena un rinnovo scavalca l'anno: Canva ha scritto
+     "rinnovo 3 dic 2026", e il 30 dicembre quella riga spariva dai promemoria proprio mentre
+     il rinnovo 2027 si avvicinava. Se la ricorrenza e' nota si avanza di un periodo alla
+     volta finche' la data non e' futura: annuale +12 mesi, trimestrale +3, e cosi' via.
+     Senza ricorrenza (i servizi a consumo) non si inventa niente e resta null. */
+  if(dataEsplicita && volteAnno > 0){
+    const passo = Math.max(1, Math.round(12 / volteAnno));
+    let a = +dataEsplicita.slice(0,4), m = +dataEsplicita.slice(5,7) - 1;
+    const g = +dataEsplicita.slice(8,10);
+    for(let giri = 0; giri < 240; giri++){
+      m += passo; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+      const ultimo = new Date(a, m+1, 0).getDate();
+      const cand = iso(a, m, Math.min(g, ultimo));
+      if(cand >= oggiIso) return cand;
+    }
+  }
   return null;
 }
 
@@ -203,7 +219,7 @@ export default async function handler(req, res){
         dataRinnovo: (dateNel(rinnovoTxt, 2027)[0] || null),
         giornoMensile: ric.nome==='mensile' ? giornoMensile(rinnovoTxt) : null,
         manuale: /manuale|senza rinnovo automatico/i.test(rinnovoTxt+' '+note),
-        prossimaData: (stato==='attivo') ? prossimaData(new Date(), (dateNel(rinnovoTxt,2027)[0]||null), ric.nome==='mensile' ? giornoMensile(rinnovoTxt) : null) : null,
+        prossimaData: (stato==='attivo') ? prossimaData(new Date(), (dateNel(rinnovoTxt,2027)[0]||null), ric.nome==='mensile' ? giornoMensile(rinnovoTxt) : null, ric.volte) : null,
         aConsumo,
         ricariche,
         note,
