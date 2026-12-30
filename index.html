@@ -1489,7 +1489,20 @@ function qAnno(url){ return url + (url.indexOf("?")>=0 ? "&" : "?") + "anno=" + 
     /* Il booklet NON segue la tendina: /booklet e' il booklet 2026 e basta. Scriverci
        sopra l'anno scelto sarebbe una didascalia falsa su un link che porta altrove. */
     var bl=document.getElementById("bookletLink");
-    if(bl) bl.firstChild.textContent="KPI Booklet "+ANNO_DEFAULT_DASH+" ";
+    if(bl){
+      bl.firstChild.textContent="KPI Booklet "+ANNO_DEFAULT_DASH+" ";
+      /* Su un altro anno il bottone dice 2026 accanto a una tendina che dice 2027, e
+         sembra una scritta rimasta indietro. Non lo e': il booklet 2026 e' l'unico che
+         esiste. Siccome la didascalia da sola non lo spiega, lo spiega il titolo, e il
+         bottone si fa piu' tenue per non sembrare parte dell'anno scelto. */
+      if(ANNO_DASH!==ANNO_DEFAULT_DASH){
+        bl.title="Il booklet esiste solo per il "+ANNO_DEFAULT_DASH+": questo link porta li', non all'anno "+ANNO_DASH+".";
+        bl.style.opacity="0.62";
+      } else {
+        bl.title="Apri il KPI Booklet";
+        bl.style.opacity="";
+      }
+    }
     badgeAnno();
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", monta); else monta();
