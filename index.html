@@ -927,6 +927,7 @@
       <div class="card">
         <div class="card-h" style="flex-wrap:wrap;gap:10px">
           <h2>Dettaglio wallet &mdash; credito acquistato, consumato e residuo</h2>
+          <span id="walAvvisoAnno" class="badge" style="display:none;background:var(--surface-2);color:var(--warn);font-size:11.5px;font-weight:700"></span>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input type="search" id="rfWalQ" placeholder="Cerca cliente o email" style="font:inherit;font-size:12.5px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);min-width:210px">
             <span id="rfWalFiltri" style="display:inline-flex;gap:4px;flex-wrap:wrap"></span>
@@ -1427,6 +1428,17 @@ function badgeAnno(){
      dashboard sta interrogando, quindi sul 2027 era semplicemente falsa. */
   var sp=document.querySelectorAll(".annoTesto");
   for(var i=0;i<sp.length;i++) sp[i].textContent=String(ANNO_DASH);
+  /* Il wallet non segue l'anno: il credito comprato a novembre si spende a marzo, e il
+     residuo ha senso solo sulla vita intera del cliente. E' una scelta, ma su un anno che
+     non e' quello in corso la tabella mostra cifre di un altro periodo senza dirlo: chi la
+     guarda sulla tab 2027 non ha modo di accorgersene. Quindi lo si dice. */
+  var wa=document.getElementById("walAvvisoAnno");
+  if(wa){
+    if(ANNO_DASH!==new Date().getFullYear()){
+      wa.textContent="non segue l'anno: sempre tutta la vita del cliente";
+      wa.style.display="";
+    } else wa.style.display="none";
+  }
   /* La fonte del budget cambia con l'anno: il 2026 viene dal reforecast di meta' anno e
      copre solo H2, il 2027 dalla matrice di budget e copre tutti e dodici i mesi. Dirlo
      sbagliato e' peggio che non dirlo. */
@@ -3720,7 +3732,12 @@ function renderLaylaNat(){
       +'</tbody>';
   }
   $("lnNuovi").innerHTML=tab(LN.nuovi,"Lead nuovi lavorati"); $("lnIrr").innerHTML=tab(LN.irr,"Lead richiamati o ripresi");
-  $("lnHNuovi").textContent=$("lnHIrr").textContent="Esiti di oggi in Salesforce";
+  /* Il test A/B ha una finestra fissa, che parte dal 22/12 e scavalca il capodanno: questa
+     vista mostra gli stessi numeri su tutti e due gli anni. E' corretto - un esperimento non
+     si taglia a Capodanno - ma su una tab che dice 2027 va detto, o sembra un dato del 2027. */
+  var _lnNota = "Esiti di oggi in Salesforce"
+    + (ANNO_DASH!==new Date().getFullYear() ? " \u00b7 il test ha una finestra fissa: non segue l'anno scelto" : "");
+  $("lnHNuovi").textContent=$("lnHIrr").textContent=_lnNota;
   var pochi=function(c){return c.lead<30;};
   var _nAB = lnAB() && !!LN.nuovi.ab;
   if(_nAB){
