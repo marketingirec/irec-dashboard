@@ -1438,6 +1438,13 @@ function badgeAnno(){
   /* Sul 2027 ogni tile dice 0 e ogni grafico e' piatto. E' giusto - l'anno non e'
      cominciato - ma a schermo e' indistinguibile da una dashboard rotta, e la prima
      reazione di chiunque e' pensare che i dati non siano arrivati. Una riga lo dice. */
+  /* Su un anno senza dati il filtro per data si presenta rotto: LAST_DAY cade al
+     1 gennaio e la data di inizio, calcolata sul mese corrente, finisce fuori scala e
+     resta vuota. Non e' un guasto, e' che non c'e' niente da filtrare per giorno. Un
+     controllo che non filtra niente confonde e basta: su un anno non ancora cominciato
+     sparisce, e torna da solo appena l'anno parte. */
+  var df=document.getElementById("dateFilter");
+  if(df) df.style.display=(ANNO_DASH>new Date().getFullYear())?"none":"";
   var af=document.getElementById("annoFuturoNota");
   if(af){
     var oggiA=new Date().getFullYear();
@@ -3659,7 +3666,23 @@ function renderLayla(){
   document.getElementById("lyMese").innerHTML='<option value="">Tutti i mesi</option>'+Object.keys(mesi).sort().reverse().map(function(m){
     return '<option value="'+m+'">'+MESI_LUNGHI[+m.slice(5)-1]+" "+m.slice(0,4)+'</option>';}).join("");
   document.getElementById("lyMese").value=eMese?lyPer:"";
-  document.getElementById("lyPeriodo").value=eMese?"":lyPer;
+  var selPer=document.getElementById("lyPeriodo");
+  /* Il primo filtro e' l'anno in alto: i dati arrivano gia' tagliati su quello, quindi
+     "Tutto" qui vuol dire tutto il 2027, non tutto quanto. Scriverlo evita di far
+     credere che manchino le chiamate di dicembre: sono nell'anno prima.
+     Oggi, Ieri e gli ultimi giorni sono finestre che partono da oggi: su un anno che
+     non e' quello in corso non possono che essere vuote, e una tendina che offre
+     scelte sempre vuote sembra rotta. Li' restano visibili ma spenti, col perche'. */
+  var opTutto=selPer.querySelector('option[value=""]');
+  if(opTutto) opTutto.textContent="Tutto il "+ANNO_DASH;
+  var annoCorr=(ANNO_DASH===new Date().getFullYear());
+  Array.prototype.forEach.call(selPer.options,function(o){
+    if(!o.value) return;
+    o.disabled=!annoCorr;
+    o.title=annoCorr?"":"Parte da oggi: sul "+ANNO_DASH+" non darebbe niente.";
+  });
+  if(!annoCorr && lyPer && !eMese){ lyPer=""; }
+  selPer.value=eMese?"":lyPer;
   altri[4].innerHTML=iv&&!eMese?(iv[0]===iv[1]?lyGG(iv[0]):"dal "+lyGG(iv[0])+" al "+lyGG(iv[1])):"";
   var R=lyRighe();
   var col=[R.filter(function(x){return x.r.cl==="nuovi";}),R.filter(function(x){return x.r.cl==="irr";}),R];

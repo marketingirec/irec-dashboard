@@ -471,6 +471,16 @@ function buildTmkRows(recs){ const map={}; const ens=(o)=>{ if(!map[o]) map[o]=[
    gli irrintracciabili restano al telemarketer. Conta l'owner al momento della PRIMA chiamata,
    letto dallo storico, cosi' una riassegnazione successiva non sposta il lead di cluster. */
 const LY_DAL = '2026-12-10T00:00:00Z';                       // inizio del pilota
+/* Il pilota e' partito il 10/12/2026 e da li' in poi la vista pescava tutto, senza
+   guardare l'anno scelto in alto: sulla tab 2027 comparivano anche le chiamate di
+   dicembre 2026, mescolate alle altre, e il filtro "Periodo: tutto" voleva dire
+   davvero tutto. L'anno della dashboard deve essere il primo filtro, prima di
+   qualunque altro. Il test A/B Layla vs Natascia resta fuori da questa regola: e' un
+   esperimento a finestra fissa partito il 22/12, e tagliarlo a Capodanno lo falserebbe. */
+function lyFinestra(anno){
+  const da = (anno + '-01-01T00:00:00Z') > LY_DAL ? (anno + '-01-01T00:00:00Z') : LY_DAL;
+  return { da, a: (Number(anno) + 1) + '-01-01T00:00:00Z' };
+}
 const LY_OGG = "'Chiamata Sofia','Chiamata Layla'";
 const LY_OWNER = 'Marketing Irec';
 const LY_TEST = /(^|[^a-z])(test|prova)([^a-z]|$)/i;         // lead di prova, fuori dai conti
@@ -495,8 +505,13 @@ function lyOwnerAl(storia, t, attuale){
   for(const h of storia){ if(h.t<=t) prima=h.a; else return prima || h.da; }
   return prima || attuale;
 }
-async function laylaDati(ctx){
-  const calls = await soql(ctx, `SELECT WhoId, CreatedDate FROM Task WHERE Subject IN (${LY_OGG}) AND CreatedDate>=${LY_DAL} AND WhoId!=null ORDER BY CreatedDate`);
+async function laylaDati(ctx, perAnno){
+  /* perAnno=true: solo le chiamate dell'anno chiesto. Lo passano le viste che stanno
+     sotto la tendina dell'anno; non lo passa il test A/B, che ha una finestra sua. */
+  const f = perAnno ? lyFinestra(ctx.anno) : { da: LY_DAL, a: null };
+  const calls = await soql(ctx, `SELECT WhoId, CreatedDate FROM Task WHERE Subject IN (${LY_OGG}) AND CreatedDate>=${f.da}`
+    + (f.a ? ` AND CreatedDate<${f.a}` : '')
+    + ` AND WhoId!=null ORDER BY CreatedDate`);
   const who = [...new Set(calls.map(c=>c.WhoId))];
   const F = 'Id, Name, Company, CreatedDate, Data_Compilazione_Questionario__c, LeadSource, Status, Scartato_Substage__c, Owner.Name, Note_Primo_Contatto__c, ConvertedContactId, ConvertedOpportunityId, ConvertedOpportunity.StageName, ConvertedOpportunity.Amount, ConvertedOpportunity.CreatedDate, ConvertedOpportunity.CreatedBy.Name';
   // quando il lead si converte, Salesforce sposta le sue attivita' sul contatto
@@ -550,7 +565,7 @@ const LN_PRIMA = '2026-09-01T00:00:00Z';
    Ogni operatore ha la sua colonna, col nome che ha in Salesforce: nessun elenco da tenere qui.
    I mesi sono quelli del General: compilazione per i lead, CloseDate per le opportunity. */
 async function laylaFunnelDati(ctx){
-  const ly = await laylaDati(ctx);
+  const ly = await laylaDati(ctx, true);
   const ids = {
     lead: ly.righe.filter(r=>r.esito!=='altri').map(r=>r.id),
     opp:  ly.righe.filter(r=>r.opp).map(r=>r.opp.id),
@@ -954,7 +969,7 @@ export default async function handler(req, res){
 
     // vista "layla": chiamate dell'agente vocale, un record per lead con le sue chiamate
     if((req.query.view||'')==='layla'){
-      res.status(200).json(await laylaDati(ctx));
+      res.status(200).json(await laylaDati(ctx, true));
       return;
     }
 
