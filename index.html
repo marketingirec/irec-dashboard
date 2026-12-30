@@ -746,7 +746,7 @@
     <div><b>Provenienza dei dati.</b> Real estratti live da Salesforce (org <code>marketing@irec.it</code>) via connettore MCP in sola lettura, con le query SOQL della <i>Tassonomia Filtri KPI Qlik-SF</i>. Snapshot al momento dell'estrazione &mdash; per aggiornare si rieseguono le query e si ripubblica.</div>
     <div class="prov">
       <div><b>Real &mdash; pronto.</b> Funnel General: Lead ancorati a <code>Data_Compilazione_Questionario__c</code>, Opportunity a <code>CloseDate</code>, RecordType <code>IREC</code>.</div>
-      <div><b>Budget &mdash; agganciato.</b> Pre-caricato dal forecast <b>NORMAL</b> (file IREC Reforecast 2026, foglio <i>IREC&nbsp;Reforecast&nbsp;H2</i>), mappato 1:1 sulle voci. Editabile e ripristinabile. Copre solo H2 (lug&ndash;dic); il primo semestre non ha budget da reforecast.</div>
+      <div id="taxBudgetFonte"><b>Budget &mdash; agganciato.</b> Pre-caricato dal forecast <b>NORMAL</b> (file IREC Reforecast 2026, foglio <i>IREC&nbsp;Reforecast&nbsp;H2</i>), mappato 1:1 sulle voci. Editabile e ripristinabile. Copre solo H2 (lug&ndash;dic); il primo semestre non ha budget da reforecast.</div>
       <div><b>Funnel Reopen &mdash; da definire.</b> Richiede la <code>LeadHistory</code>, ma <code>OldValue</code>/<code>NewValue</code> non sono filtrabili in SOQL aggregato: serve una logica dedicata concordata col team.</div>
       <div><b>ADV &mdash; budget dal forecast.</b> Spesa ADV a budget (Meta+Google) e Venduto FE dal forecast NORMAL; la spesa <b>real</b> resta manuale finch&eacute; non si aggancia Meta/Google (Supermetrics o export Sheet).</div>
     </div>
@@ -758,7 +758,7 @@
     <div class="card" style="margin-bottom:18px">
       <div class="card-h"><h2>Tassonomia IREC &middot; come sono filtrati i KPI</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
-        <p class="taxintro"><b>Base comune.</b> Solo record con <code>RecordType.DeveloperName='IREC'</code> e anno 2026, <b>esclusi i contatti di Incassi Intelligenti</b> (hanno una sezione tutta loro: vedi <i>Tassonomia Incassi</i>). Sulle <b>Opportunity</b> l&rsquo;esclusione guarda anche le <b>righe prodotto</b>: se l&rsquo;opportunity vende un prodotto della famiglia <code>IREC / Incassi Intelligenti</code> (Entry, Value, Premium) <b>non &egrave; di IREC</b>, anche quando il contatto non &egrave; arrivato da una campagna di Incassi &mdash; un cliente gi&agrave; nostro, un partner, il passaparola. Nel 2026 sono <b>nove</b>, e <b>otto</b> finivano in IREC per questo motivo: 1 vinta a maggio e, a novembre, 1 pending e 6 trattative (fra cui il record di prova <i>IRE - INCASSI TEST</i> da 588&nbsp;&euro;). La nona aveva gi&agrave; la dicitura negli utm ed era gi&agrave; esclusa. Le voci <b>Lead</b> (marketing/TMK) sono ancorate a <code>Data_Compilazione_Questionario__c</code> e si contano <b>tutte</b>, anche senza <code>utm_source__c</code> (prima il filtro c&rsquo;era e teneva fuori chi non arriva da un link tracciato: irrilevante sui canali paid, devastante sull&rsquo;organico); le voci <b>Opportunity</b> (rete vendita) sono ancorate a <code>CloseDate</code> ed escludono sempre <code>LeadSource='Reopen'</code>. Ogni voce &egrave; un sotto-insieme della precedente (funnel cumulativo).</p>
+        <p class="taxintro"><b>Base comune.</b> Solo record con <code>RecordType.DeveloperName='IREC'</code> e anno <span class="annoTesto">2026</span>, <b>esclusi i contatti di Incassi Intelligenti</b> (hanno una sezione tutta loro: vedi <i>Tassonomia Incassi</i>). Sulle <b>Opportunity</b> l&rsquo;esclusione guarda anche le <b>righe prodotto</b>: se l&rsquo;opportunity vende un prodotto della famiglia <code>IREC / Incassi Intelligenti</code> (Entry, Value, Premium) <b>non &egrave; di IREC</b>, anche quando il contatto non &egrave; arrivato da una campagna di Incassi &mdash; un cliente gi&agrave; nostro, un partner, il passaparola. Nel 2026 sono <b>nove</b>, e <b>otto</b> finivano in IREC per questo motivo: 1 vinta a maggio e, a novembre, 1 pending e 6 trattative (fra cui il record di prova <i>IRE - INCASSI TEST</i> da 588&nbsp;&euro;). La nona aveva gi&agrave; la dicitura negli utm ed era gi&agrave; esclusa. Le voci <b>Lead</b> (marketing/TMK) sono ancorate a <code>Data_Compilazione_Questionario__c</code> e si contano <b>tutte</b>, anche senza <code>utm_source__c</code> (prima il filtro c&rsquo;era e teneva fuori chi non arriva da un link tracciato: irrilevante sui canali paid, devastante sull&rsquo;organico); le voci <b>Opportunity</b> (rete vendita) sono ancorate a <code>CloseDate</code> ed escludono sempre <code>LeadSource='Reopen'</code>. Ogni voce &egrave; un sotto-insieme della precedente (funnel cumulativo).</p>
       </div>
       <div class="card-b" style="padding:6px 8px 14px"><table id="taxIrecBody"></table></div>
     </div>
@@ -1122,7 +1122,7 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
     <div class="card" style="margin-bottom:18px">
       <div class="card-h"><h2>Tassonomia Incassi &middot; come sono filtrate le voci</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
-        <p class="taxintro"><b>Base comune.</b> Un contatto &egrave; di <b>Incassi Intelligenti</b> quando la dicitura compare nella <b>sorgente dichiarata</b> (<code>LeadSource</code>) oppure in uno dei <b>parametri utm del link</b> (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta che la trovi in <b>uno solo</b> di questi cinque campi. Anno 2026. Le voci <b>Lead</b> sono ancorate a <code>Data_Compilazione_Questionario__c</code>, le voci <b>Opportunity</b> a <code>CloseDate</code>: sono le stesse date del funnel IREC, cos&igrave; i due prodotti si leggono allo stesso modo. Ogni voce &egrave; un sotto-insieme della precedente (funnel cumulativo).</p>
+        <p class="taxintro"><b>Base comune.</b> Un contatto &egrave; di <b>Incassi Intelligenti</b> quando la dicitura compare nella <b>sorgente dichiarata</b> (<code>LeadSource</code>) oppure in uno dei <b>parametri utm del link</b> (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta che la trovi in <b>uno solo</b> di questi cinque campi. Anno <span class="annoTesto">2026</span>. Le voci <b>Lead</b> sono ancorate a <code>Data_Compilazione_Questionario__c</code>, le voci <b>Opportunity</b> a <code>CloseDate</code>: sono le stesse date del funnel IREC, cos&igrave; i due prodotti si leggono allo stesso modo. Ogni voce &egrave; un sotto-insieme della precedente (funnel cumulativo).</p>
         <p class="taxintro"><b>I due prodotti non si contano a vicenda.</b> Chi passa questo filtro &egrave; <b>tolto dal funnel IREC</b>: Incassi Intelligenti &egrave; un prodotto diverso e non deve gonfiare i lead di IREC. Dal 2/12/2026 IREC toglie anche le <b>opportunity che vendono un prodotto Incassi Intelligenti</b> (famiglia <code>IREC / Incassi Intelligenti</code>) pur essendo arrivate da altro: la provenienza da sola non le vedeva. <b>E il contrario vale qui:</b> le voci <b>Opportunity</b> di questa vista contano anche le opportunity che <b>vendono un prodotto Incassi Intelligenti</b>, qualunque sia la provenienza del contatto (&egrave; un <code>OR</code>, quindi chi soddisfa tutt&rsquo;e due le condizioni vale uno, non due). Nel 2026 sono nove. <b>Da tenere a mente leggendo la tabella:</b> questi contatti non sono arrivati da una campagna di Incassi, quindi <b>non stanno nei Lead totali</b> di questa vista: la <b>% sui lead</b> delle voci Opportunity &egrave; calcolata su un denominatore che non li comprende, e nello spaccato per famiglia finiscono in <b>Altro</b>, dove si vedono. Sui <b>Lead</b> la regola non c&rsquo;&egrave; e non pu&ograve; esserci: un lead non ha righe prodotto. L&rsquo;esclusione &egrave; scritta campo per campo e non come un <code>NOT</code> sull&rsquo;intera parentesi, perch&eacute; in SOQL un <code>NOT &hellip; LIKE</code> <b>non restituisce i record che hanno quel campo vuoto</b>: con un <code>NOT</code> globale si perderebbero tutti i lead a cui manca anche un solo utm, cio&egrave; quasi tutti.</p>
         <p class="taxintro"><b>Qui il RecordType non si filtra</b>, al contrario del funnel IREC. Non &egrave; accertato sotto quale record type vengano registrati questi contatti: imporre <code>IREC</code> rischierebbe di restituire zero senza dirlo. Se si scoprisse che vivono tutti sotto un record type preciso, il filtro va stretto.</p>
       </div>
@@ -1258,7 +1258,7 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
 
         <p class="taxh">Che cosa entra nel conteggio</p>
         <ul class="taxbul">
-          <li><b>Il filtro.</b> Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) oppure in uno dei quattro parametri utm del link (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta <b>uno solo</b> dei cinque campi. Anno 2026.</li>
+          <li><b>Il filtro.</b> Un contatto &egrave; di Cessione quando <b>cession</b> compare nella sorgente dichiarata (<code>LeadSource</code>) oppure in uno dei quattro parametri utm del link (<code>utm_source__c</code>, <code>utm_medium__c</code>, <code>utm_campaign__c</code>, <code>utm_content__c</code>). Basta <b>uno solo</b> dei cinque campi. Anno <span class="annoTesto">2026</span>.</li>
           <li><b>Si cerca la radice</b>, non un elenco di grafie: cos&igrave; prende &ldquo;cessione&rdquo;, &ldquo;cessioni&rdquo;, &ldquo;Cessione del credito&rdquo;, &ldquo;rif-cessione&rdquo; senza doverle prevedere una per una.</li>
           <li><b>Il prezzo di questa larghezza</b> &egrave; che la radice sta anche dentro <b>concessione</b> e <b>concessionaria</b>. Per questo c&rsquo;&egrave; la tab <b>Che cosa prende il filtro</b>: se compare una riga che non c&rsquo;entra, il filtro sta prendendo troppo e <b>si vede l&igrave;</b>, invece di gonfiare un totale in silenzio.</li>
         </ul>
@@ -1423,6 +1423,19 @@ var ANNO_DASH = (function(){
 function badgeAnno(){
   var a=document.getElementById("badgeAnnoIrec"); if(a)a.textContent=String(ANNO_DASH);
   var b=document.getElementById("badgeAnnoRf");   if(b)b.textContent="H2 "+ANNO_DASH;
+  /* Anche la prosa della tassonomia dichiarava "anno 2026": e' la descrizione di cosa la
+     dashboard sta interrogando, quindi sul 2027 era semplicemente falsa. */
+  var sp=document.querySelectorAll(".annoTesto");
+  for(var i=0;i<sp.length;i++) sp[i].textContent=String(ANNO_DASH);
+  /* La fonte del budget cambia con l'anno: il 2026 viene dal reforecast di meta' anno e
+     copre solo H2, il 2027 dalla matrice di budget e copre tutti e dodici i mesi. Dirlo
+     sbagliato e' peggio che non dirlo. */
+  var f=document.getElementById("taxBudgetFonte");
+  if(f && ANNO_DASH!==ANNO_DEFAULT_DASH){
+    f.innerHTML = "<b>Budget &mdash; agganciato.</b> Pre-caricato dal budget <b>NORMAL</b> "
+      + (typeof BUDGET_SRC==="string" && BUDGET_SRC ? "(" + BUDGET_SRC + ")" : "")
+      + ", mappato 1:1 sulle voci. Editabile e ripristinabile. Copre tutti e dodici i mesi.";
+  }
 }
 /* Le stesse precauzioni servono per quello che la dashboard si tiene nel browser. Le chiavi
    non avevano l'anno: aprendo il 2027, loadSnapshot() e rfLoad() ripescavano la cache del
@@ -2264,9 +2277,14 @@ var ADV_FATT={irec:{8:1},rf:{8:1}};
 var PREV_ADV=null, RF_PREV_ADV=null;
 /* Vale solo per il mese in corso, e solo se il backend l'ha calcolata per quel mese: a
    cavallo di mezzanotte di fine mese un dato rimasto in pagina parlerebbe del mese prima. */
-function prevDi(p,m,canale){ if(!p||!p.prev)return null; if(((p.mese|0)-1)!==m)return null; var v=p.prev[canale]; return (v==null)?null:v; }
+/* La previsione di fine mese e' una cosa del mese in cui siamo adesso: il server la calcola
+   sempre su oggi, senza guardare l'anno della richiesta. Sul 2027, scegliendo dicembre, si
+   vedrebbe la proiezione di dicembre 2026 scritta sotto l'intestazione del 2027. Il payload
+   porta il suo anno: basta pretendere che sia quello che si sta guardando. */
+function prevVale(p){ return !!(p && p.prev && (p.anno|0)===ANNO_DASH); }
+function prevDi(p,m,canale){ if(!prevVale(p))return null; if(((p.mese|0)-1)!==m)return null; var v=p.prev[canale]; return (v==null)?null:v; }
 function prevNota(p,canale){
-  if(!p||!p.prev)return "";
+  if(!prevVale(p))return "";
   var s=p.speso&&p.speso[canale], d=p.daily&&p.daily[canale];
   if(s==null||d==null)return "";
   var g=p.giorniDaDomani;
