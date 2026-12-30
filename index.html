@@ -326,6 +326,10 @@
       <button class="mm-item" data-view="cessione-dash">Dashboard</button>
       <button class="mm-item" data-view="cessione-tax">Tassonomia Cessione</button>
     </div>
+    <div class="mm-group">
+      <span class="mm-title">Servizi</span>
+      <button class="mm-item" data-view="costi-dash">Costi servizi</button>
+    </div>
   </nav>
 
   <div id="refreshBar" style="display:none;height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin:0 0 10px"><div id="refreshBarFill" style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>
@@ -1316,6 +1320,48 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
       </table></div>
     </div>
   </div>
+  <div id="view-costi-dash" class="view" style="display:none">
+    <div id="costiStato" style="font-size:13px;font-weight:560;margin:0 2px 16px;min-height:18px;color:var(--muted)"></div>
+    <section class="tiles" id="costiTiles"></section>
+    <p class="hint" id="costiNota" style="margin:10px 2px 20px"></p>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-h"><b>Prossimi rinnovi</b> &middot; <span id="costiRinnoviPeriodo" class="muted"></span></div>
+      <div class="card-b"><div id="costiRinnovi"></div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-h"><b>Linea del tempo <span id="costiAnno"></span></b> &middot; <span class="muted">quando ogni servizio addebita, e quando sono state fatte le ricariche</span></div>
+      <div class="card-b">
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:12px">
+          <span><span style="display:inline-block;width:22px;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle"></span> abbonamento attivo</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);vertical-align:middle"></span> addebito</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn,#c9820a);vertical-align:middle"></span> ricarica</span>
+          <label style="margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="costiSoloAttivi" checked> solo attivi</label>
+        </div>
+        <div id="costiTimeline" style="overflow-x:auto"></div>
+        <p class="hint" style="margin-top:12px">I pallini blu degli abbonamenti ricorrenti sono calcolati dalla data del prossimo rinnovo, quindi indicano <b>in quali mesi cade l&rsquo;addebito</b>, non che sia gi&agrave; avvenuto. I pallini arancioni delle ricariche sono invece <b>acquisti realmente fatti</b>, con la loro data, letti dalle note del foglio: dove la nota non contiene date, la riga resta vuota anche se il servizio &egrave; a consumo.</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-h"><b>Ripartizione</b></div>
+      <div class="card-b"><div id="costiRiparti"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><b>Tutti i servizi</b> &middot; <span class="muted" id="costiQuanti"></span></div>
+      <div class="card-b">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <select id="costiFReparto" style="font:inherit;font-size:13px;padding:6px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:inherit"></select>
+          <select id="costiFBrand" style="font:inherit;font-size:13px;padding:6px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:inherit"></select>
+          <select id="costiFStato" style="font:inherit;font-size:13px;padding:6px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:inherit"></select>
+        </div>
+        <div id="costiTabella" style="overflow-x:auto"></div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 
@@ -6213,8 +6259,223 @@ function cessShowTab(tab){
     b.setAttribute("aria-selected", b.getAttribute("data-cesstab")===tab?"true":"false");
   });
 }
+/* ======================= COSTI SERVIZI =======================================
+   Legge /api/costi-servizi, che interpreta la tab "Costi servizi 2026" del budget.
+   Qui si disegna soltanto: nessun importo viene ricalcolato, perche' la fonte e' il
+   foglio e due conti diversi sullo stesso numero sono il modo piu' rapido per non
+   fidarsi piu' di nessuno dei due. */
+var COSTI = null, COSTI_CARICATI = false;
+
+function costiEur(x){ return (x==null) ? "&mdash;" : eur(x); }
+/* Una casella tutta sua: quella di renderTiles e' dichiarata dentro quella funzione e da
+   qui non si vede. Spostarla fuori significherebbe toccare il riepilogo di IREC, che
+   funziona: meglio tre righe in piu' che un rischio su una vista che gia' va. */
+function costiTile(lab,val,sub){
+  return '<div class="tile"><div class="lab">'+lab+'</div><div class="val tnum">'+val+'</div><div class="sub">'+sub+'</div></div>';
+}
+function costiData(iso){
+  if(!iso) return "";
+  var p = String(iso).split("-");
+  return p[2]+"/"+p[1]+"/"+p[0];
+}
+
+async function caricaCosti(){
+  if(COSTI_CARICATI) { renderCosti(); return; }
+  var st = document.getElementById("costiStato");
+  if(st) st.textContent = "Carico i costi dei servizi\u2026";
+  try{
+    var r = await fetch("api/costi-servizi", {headers:{Accept:"application/json"}});
+    var d = await r.json();
+    if(!r.ok || d.error) throw new Error(d.error || ("HTTP "+r.status));
+    COSTI = d; COSTI_CARICATI = true;
+    renderCosti();
+  }catch(e){
+    COSTI = null;
+    if(st) st.innerHTML = "Costi servizi non disponibili: " + String(e.message||e).replace(/</g,"&lt;");
+    ["costiTiles","costiRinnovi","costiTimeline","costiRiparti","costiTabella"].forEach(function(id){
+      var el=document.getElementById(id); if(el) el.innerHTML="";
+    });
+  }
+}
+
+function renderCosti(){
+  if(!COSTI) return;
+  var d = COSTI, st = document.getElementById("costiStato");
+  var tf = d.totali.foglio || {}, tc = d.totali.calcolati || {};
+  /* Se il totale del foglio e quello sommato riga per riga non coincidono, si dice:
+     vuol dire che una riga sta fuori dall'intervallo letto, e tacere sarebbe peggio. */
+  var scarto = (tf.effettivo2026!=null && tc.effettivo2026!=null) ? Math.round((tc.effettivo2026-tf.effettivo2026)*100)/100 : 0;
+  if(st) st.innerHTML = "Dal foglio <b>Costi servizi 2026</b> del budget 2027, letto il "+costiData(d.letto)
+    + " &middot; " + d.conteggi.servizi + " servizi, " + d.conteggi.attivi + " attivi nel 2027"
+    + (Math.abs(scarto)>1 ? (" &middot; <b style='color:var(--bad)'>attenzione</b>: il totale del foglio e la somma delle righe differiscono di "+eur(scarto)) : "");
+
+  // --- caselle di riepilogo
+  var diff = (tf.rinnovo2027!=null && tf.previsto2026!=null) ? (tf.rinnovo2027 - tf.previsto2026) : null;
+  var tiles = ""
+    + costiTile("2026 previsto",  costiEur(tf.previsto2026),  "dal forecast di inizio anno")
+    + costiTile("2026 effettivo", costiEur(tf.effettivo2026), "quanto e' stato speso davvero")
+    + costiTile("2027 a rinnovo", costiEur(tf.rinnovo2027),   "servizi attivi alle condizioni di oggi")
+    + costiTile("2027 vs 2026",   (diff==null?"&mdash;":eur(diff)), "sul previsto, non sull'effettivo")
+    + costiTile("Servizi attivi", nf(d.conteggi.attivi), d.conteggi.dismessi+" dismessi &middot; "+d.conteggi.unaTantum+" una tantum");
+  document.getElementById("costiTiles").innerHTML = tiles;
+  document.getElementById("costiNota").innerHTML =
+    "Importi <b>IVA inclusa</b>: il budget 2027 e' IVA esclusa, non si sommano. "
+    + "Il confronto 2027 vs 2026 e' sul <b>previsto</b> di inizio anno, non sull'effettivo: "
+    + "l'effettivo 2026 e' piu' alto di " + eur((tf.effettivo2026||0)-(tf.previsto2026||0))
+    + " perche' durante l'anno sono entrati servizi che il forecast non aveva (commissioni Shopify, Vercel, SMS, Zapmail, Contabo).";
+
+  // --- prossimi rinnovi: la parte che serve davvero, ordinata per data
+  var oggi = new Date(), limite = new Date(oggi.getTime() + 90*86400000);
+  var isoOggi = oggi.toISOString().slice(0,10), isoLim = limite.toISOString().slice(0,10);
+  var rin = d.servizi.filter(function(s){ return s.prossimaData && s.prossimaData>=isoOggi && s.prossimaData<=isoLim; })
+                     .sort(function(a,b){ return a.prossimaData<b.prossimaData?-1:1; });
+  document.getElementById("costiRinnoviPeriodo").textContent = "prossimi 90 giorni, dal "+costiData(isoOggi)+" al "+costiData(isoLim);
+  if(!rin.length){
+    document.getElementById("costiRinnovi").innerHTML = "<p class='hint'>Nessun rinnovo databile nei prossimi 90 giorni. Restano fuori i servizi a consumo, che non hanno una scadenza.</p>";
+  } else {
+    var h = "<table class='tbl'><thead><tr><th>Quando</th><th>Servizio</th><th>Reparto</th><th class='num'>Importo</th><th>Come si rinnova</th></tr></thead><tbody>";
+    rin.forEach(function(s){
+      var giorni = Math.round((new Date(s.prossimaData) - new Date(isoOggi))/86400000);
+      h += "<tr>"
+        + "<td><b>"+costiData(s.prossimaData)+"</b> <span class='muted'>"+(giorni===0?"oggi":("fra "+giorni+(giorni===1?" giorno":" giorni")))+"</span></td>"
+        + "<td>"+esc(s.servizio)+"</td><td class='muted'>"+esc(s.reparto)+"</td>"
+        + "<td class='num'>"+costiEur(s.costo)+"</td>"
+        + "<td>"+(s.manuale
+            ? "<b style='color:var(--bad)'>a mano</b> <span class='muted'>&middot; senza rinnovo automatico: se nessuno lo rinnova, si spegne</span>"
+            : "<span class='muted'>automatico</span>")+"</td></tr>";
+    });
+    document.getElementById("costiRinnovi").innerHTML = h+"</tbody></table>";
+  }
+
+  renderCostiTimeline();
+  renderCostiRiparti();
+  renderCostiFiltri();
+  renderCostiTabella();
+}
+
+/* La linea del tempo. Dodici colonne, una per mese dell'anno che stai guardando.
+   Abbonamento mensile: un pallino ogni mese. Annuale, trimestrale, semestrale: un
+   pallino nei mesi in cui cade il rinnovo, calcolato dalla data di scadenza. A consumo:
+   i pallini sono le ricariche VERE lette dalle note, non una previsione. */
+function renderCostiTimeline(){
+  var soloAttivi = document.getElementById("costiSoloAttivi");
+  var attiviOnly = !soloAttivi || soloAttivi.checked;
+  var anno = ANNO_DASH;
+  var lista = COSTI.servizi.filter(function(s){
+    if(attiviOnly && s.stato!=="attivo") return false;
+    return s.stato==="attivo" || s.stato==="dismesso" || s.stato==="una tantum" || s.stato==="attivo gratuito";
+  }).sort(function(a,b){ return (b.rinnovo2027||b.effettivo2026||0) - (a.rinnovo2027||a.effettivo2026||0); });
+
+  var ea = document.getElementById("costiAnno"); if(ea) ea.textContent = anno;
+  var h = "<table class='tbl' style='min-width:860px'><thead><tr><th style='min-width:240px'>Servizio</th>";
+  for(var m=0;m<12;m++) h += "<th style='text-align:center;width:46px'>"+MESI[m]+"</th>";
+  h += "<th class='num'>2027 a rinnovo</th></tr></thead><tbody>";
+
+  lista.forEach(function(s){
+    var mesi = mesiDiAddebito(s, anno);
+    h += "<tr><td>"+esc(s.servizio)
+       + "<div class='muted' style='font-size:11px'>"+esc(s.ricorrenzaTesto||s.ricorrenza)+(s.manuale?" &middot; <b style='color:var(--bad)'>rinnovo a mano</b>":"")+"</div></td>";
+    for(var m=0;m<12;m++){
+      var v = mesi[m];
+      var pal = v ? ("<span title='"+esc(v.titolo)+"' style='display:inline-block;width:9px;height:9px;border-radius:50%;background:"
+                     + (v.tipo==="ricarica" ? "var(--warn,#c9820a)" : "var(--accent)") + "'></span>") : "<span class='muted' style='opacity:.25'>&middot;</span>";
+      h += "<td style='text-align:center'>"+pal+"</td>";
+    }
+    h += "<td class='num'>"+costiEur(s.rinnovo2027)+"</td></tr>";
+  });
+  document.getElementById("costiTimeline").innerHTML = h+"</tbody></table>";
+}
+
+function mesiDiAddebito(s, anno){
+  var out = [null,null,null,null,null,null,null,null,null,null,null,null];
+  // ricariche: date vere, hanno la precedenza su qualsiasi stima
+  (s.ricariche||[]).forEach(function(iso){
+    if(+iso.slice(0,4)!==anno) return;
+    var m = (+iso.slice(5,7))-1;
+    out[m] = { tipo:"ricarica", titolo:"Ricarica del "+costiData(iso) };
+  });
+  if(s.stato==="dismesso" || s.stato==="una tantum") return out;
+  if(s.ricorrenza==="mensile"){
+    for(var m=0;m<12;m++) if(!out[m]) out[m] = { tipo:"addebito", titolo:"Addebito mensile"+(s.giornoMensile?(" il "+s.giornoMensile):"") };
+    return out;
+  }
+  var passo = { annuale:12, semestrale:6, trimestrale:3, biennale:24 }[s.ricorrenza];
+  if(!passo) return out;                       // a consumo, gratuito, non indicata
+  var rif = s.prossimaData || s.dataRinnovo;
+  if(!rif) return out;
+  var mRif = (+rif.slice(5,7))-1;
+  for(var k=-12;k<=12;k++){
+    var m2 = mRif + k*passo;
+    var annoDel = anno + Math.floor(m2/12);
+    var mm = ((m2%12)+12)%12;
+    if(annoDel===anno && !out[mm]) out[mm] = { tipo:"addebito", titolo:s.ricorrenza+": rinnovo" };
+  }
+  return out;
+}
+
+function renderCostiRiparti(){
+  function blocco(titolo, righe, chiaveNome){
+    var h = "<div style='flex:1;min-width:280px'><div style='font-weight:680;font-size:13px;margin-bottom:8px'>"+titolo+"</div>"
+          + "<table class='tbl'><thead><tr><th>"+chiaveNome+"</th><th class='num'>Attivi</th><th class='num'>2026 eff.</th><th class='num'>2027</th></tr></thead><tbody>";
+    righe.forEach(function(r){
+      h += "<tr><td>"+esc(r.chiave)+"</td><td class='num'>"+r.attivi+"/"+r.servizi+"</td>"
+        + "<td class='num'>"+eur(r.effettivo2026)+"</td><td class='num'>"+eur(r.rinnovo2027)+"</td></tr>";
+    });
+    return h+"</tbody></table></div>";
+  }
+  document.getElementById("costiRiparti").innerHTML =
+    "<div style='display:flex;gap:22px;flex-wrap:wrap'>"
+    + blocco("Per reparto", COSTI.perReparto, "Reparto")
+    + blocco("Per brand", COSTI.perBrand, "Brand")
+    + "</div>";
+}
+
+function renderCostiFiltri(){
+  if(document.getElementById("costiFReparto")._pronto) return;
+  function riempi(id, valori, etichetta){
+    var sel = document.getElementById(id);
+    sel.innerHTML = "<option value=''>"+etichetta+": tutti</option>"
+      + valori.map(function(v){ return "<option>"+esc(v)+"</option>"; }).join("");
+    sel.addEventListener("change", renderCostiTabella);
+    sel._pronto = true;
+  }
+  var uniq = function(a){ return a.filter(function(v,i){ return a.indexOf(v)===i; }).sort(); };
+  riempi("costiFReparto", uniq(COSTI.servizi.map(function(s){return s.reparto;})), "Reparto");
+  riempi("costiFBrand",   uniq(COSTI.servizi.map(function(s){return s.brand;})),   "Brand");
+  riempi("costiFStato",   uniq(COSTI.servizi.map(function(s){return s.stato;})),   "Stato");
+  var sa = document.getElementById("costiSoloAttivi");
+  if(sa && !sa._pronto){ sa.addEventListener("change", renderCostiTimeline); sa._pronto = true; }
+}
+
+function renderCostiTabella(){
+  var fR = document.getElementById("costiFReparto").value,
+      fB = document.getElementById("costiFBrand").value,
+      fS = document.getElementById("costiFStato").value;
+  var lista = COSTI.servizi.filter(function(s){
+    return (!fR||s.reparto===fR) && (!fB||s.brand===fB) && (!fS||s.stato===fS);
+  }).sort(function(a,b){ return (b.rinnovo2027||0)-(a.rinnovo2027||0) || (b.effettivo2026||0)-(a.effettivo2026||0); });
+  document.getElementById("costiQuanti").textContent = lista.length + " di " + COSTI.servizi.length;
+
+  var h = "<table class='tbl' style='min-width:1000px'><thead><tr><th style='min-width:230px'>Servizio</th><th>Stato</th><th>Reparto</th><th>Brand</th>"
+        + "<th>Ricorrenza</th><th class='num'>Costo</th><th class='num'>2026 eff.</th><th class='num'>2027</th><th>Prossimo rinnovo</th><th>Owner</th></tr></thead><tbody>";
+  lista.forEach(function(s){
+    var col = s.stato==="attivo" ? "var(--good)" : (s.stato==="dismesso" ? "var(--bad)" : "var(--muted)");
+    h += "<tr>"
+      + "<td>"+esc(s.servizio)+(s.cosaServe?("<div class='muted' style='font-size:11px'>"+esc(s.cosaServe)+"</div>"):"")+"</td>"
+      + "<td style='color:"+col+";font-weight:620'>"+esc(s.stato)+"</td>"
+      + "<td class='muted'>"+esc(s.reparto)+"</td><td class='muted'>"+esc(s.brand)+"</td>"
+      + "<td class='muted'>"+esc(s.ricorrenza)+"</td>"
+      + "<td class='num'>"+costiEur(s.costo)+"</td>"
+      + "<td class='num'>"+costiEur(s.effettivo2026)+"</td>"
+      + "<td class='num'>"+costiEur(s.rinnovo2027)+"</td>"
+      + "<td class='muted'>"+esc(s.prossimoRinnovo)+(s.manuale?" <b style='color:var(--bad)'>(a mano)</b>":"")+"</td>"
+      + "<td class='muted'>"+esc(s.owner)+"</td></tr>";
+  });
+  document.getElementById("costiTabella").innerHTML = h+"</tbody></table>";
+}
+
 function showView(v){
-  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax","cessione-dash","cessione-tax"];
+  var views=["irec-dash","irec-tax","rf-dash","rf-tax","incassi-dash","incassi-tax","cessione-dash","cessione-tax","costi-dash"];
   if(views.indexOf(v)<0)v="irec-dash";
   currentView=v;
   views.forEach(function(id){var el=document.getElementById("view-"+id); if(el)el.style.display=(id===v)?"":"none";});
@@ -6233,6 +6494,7 @@ function showView(v){
   if(v==="irec-dash"||v==="rf-dash")caricaCessione();
   if(v==="incassi-dash"){renderIncassi();renderIncassiCamp();caricaIncassi();}
   if(v==="cessione-dash"){renderCessFunnel();renderCessTrattative();renderCessFiltro();caricaCessione();}
+  if(v==="costi-dash")caricaCosti();
   updateOverlay();
   try{localStorage.setItem("irec_view",v);}catch(e){}
   scriviAncora();
