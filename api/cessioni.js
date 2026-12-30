@@ -12,6 +12,19 @@
 // il commento che dice di no.
 const CSV_URL = process.env.CESSIONI_CSV_URL || '';
 
+/* L'anno della richiesta. Serve da quando la dashboard mostra due anni: il client ricava il
+   mese dalla data prendendo solo le due cifre del mese, quindi senza questo filtro una riga
+   del 2026 finirebbe dentro i mesi del 2027 - e sarebbe un errore muto, perche' il numero
+   che compare e' plausibile. Il foglio e' il resoconto di un anno solo: filtrare qui, dove
+   si calcolano anche i totali, e' l'unico modo perche' totali e mesi raccontino la stessa
+   cosa. Una riga senza data non si puo' attribuire a nessun anno: non entra in nessuno dei
+   due, e viene contata a parte in senzaData, perche' sparire in silenzio e' peggio. */
+const ANNO_DEF = Number(process.env.SF_YEAR || 2026);
+function annoDi(req){
+  const v = Number((req && req.query && req.query.anno) || ANNO_DEF);
+  return (Number.isInteger(v) && v >= 2020 && v <= 2100) ? v : ANNO_DEF;
+}
+
 const norm = (s)=> String(s==null?'':s).replace(/\s+/g,' ').trim().toLowerCase();
 const pulito = (s)=> String(s==null?'':s).replace(/\s+/g,' ').trim();
 
@@ -226,14 +239,19 @@ export default async function handler(req, res){
 
     /* I totali si calcolano qui e non nel client: la pagina ne mostra piu' d'uno (per esito,
        per mese) e due conti scritti in due posti diversi prima o poi divergono. */
+    const anno = annoDi(req);
+    const senzaData  = out.filter(x=> !x.data).length;
+    const fuoriAnno  = out.filter(x=> x.data && x.data.slice(0,4) !== String(anno)).length;
+    const righeAnno = out.filter(x=> x.data && x.data.slice(0,4) === String(anno));
+
     const tot = { vinta:{n:0,eur:0}, pending:{n:0,eur:0}, persa:{n:0,eur:0}, altro:{n:0,eur:0} };
-    out.forEach(x=>{ const t = tot[x.esito] || tot.altro; t.n++; if(x.importo!=null) t.eur += x.importo; });
+    righeAnno.forEach(x=>{ const t = tot[x.esito] || tot.altro; t.n++; if(x.importo!=null) t.eur += x.importo; });
 
     res.status(200).json({
       letto: new Date().toISOString().slice(0,10),
-      righe: out, tot,
-      senzaProdotto: out.filter(x=>!x.prodotti).length,
-      discordi: out.filter(x=>x.discorde).length
+      anno, righe: righeAnno, tot, senzaData, fuoriAnno,
+      senzaProdotto: righeAnno.filter(x=>!x.prodotti).length,
+      discordi: righeAnno.filter(x=>x.discorde).length
     });
   }catch(e){
     res.status(502).json({ error:'resoconto cessioni non leggibile: '+(e && e.message || e) });

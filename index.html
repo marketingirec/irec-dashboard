@@ -339,7 +339,7 @@
 
   <div id="view-irec-dash" class="view">
   <div id="topControls" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px">
-    <div class="badge" style="box-shadow:none;background:transparent;font-size:13px">Funnel&nbsp;<b style="color:var(--ink)">General</b>&nbsp;&middot;&nbsp;<b style="color:var(--ink)">2026</b></div>
+    <div class="badge" style="box-shadow:none;background:transparent;font-size:13px">Funnel&nbsp;<b style="color:var(--ink)">General</b>&nbsp;&middot;&nbsp;<b style="color:var(--ink)" id="badgeAnnoIrec">2026</b></div>
     <div id="dateFilter" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
       <label class="fld">Data inizio<input type="date" id="dStart" class="txt"></label>
       <label class="fld">Data fine<input type="date" id="dEnd" class="txt"></label>
@@ -775,7 +775,7 @@
   <!-- ============ DASHBOARD RF ============ -->
   <div id="view-rf-dash" class="view" style="display:none">
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px">
-      <div class="badge" style="box-shadow:none;background:transparent;font-size:13px">Fatturato&nbsp;<b style="color:var(--ink)">RF</b>&nbsp;&middot;&nbsp;<b style="color:var(--ink)">H2 2026</b>&nbsp;&middot;&nbsp;netto IVA</div>
+      <div class="badge" style="box-shadow:none;background:transparent;font-size:13px">Fatturato&nbsp;<b style="color:var(--ink)">RF</b>&nbsp;&middot;&nbsp;<b style="color:var(--ink)" id="badgeAnnoRf">H2 2026</b>&nbsp;&middot;&nbsp;netto IVA</div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <label class="fld" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--muted)">Mese <select id="rfMonth"></select></label>
         <span class="hint" style="font-size:12px">usa <b>Aggiorna</b> in alto a destra</span>
@@ -1401,6 +1401,28 @@ var ANNO_DASH = (function(){
 })();
 /* Il parametro da appendere a ogni chiamata: l'anno che vede la pagina e l'anno che
    chiede a Salesforce devono essere lo stesso, sempre. */
+/* Ogni chiamata a un endpoint che guarda dentro un anno solare deve passare di qui, o
+   mostrera' i dati dell'anno sbagliato senza dare errore: e' il modo piu' subdolo di
+   sbagliare, perche' il numero che compare e' plausibile. Tally e GA4 vogliono "year",
+   non "anno": hanno la loro riga.
+   Tre endpoint NON prendono l'anno, e non e' una dimenticanza:
+     api/wallet         il credito non sta in un anno solare - comprato a novembre, speso a
+                        marzo - e il residuo ha senso solo sulla vita intera del cliente;
+     api/costi-servizi  il foglio e' per sua natura a due anni: effettivo 2026 e rinnovo 2027
+                        stanno affiancati nella stessa riga, ed e' il confronto il contenuto;
+     api/cessioni-*     non sono dati, sono lo stato salvato a mano (sede, data, business
+                        unit) con una chiave che la data ce l'ha gia' dentro.
+   Chi ne aggiunge uno nuovo: se la domanda a cui risponde comincia con "in questo anno",
+   va avvolto in qAnno. Altrimenti si aggiunge qui sotto con il motivo. */
+/* I due badge delle dashboard avevano l'anno scritto nell'HTML: sul 2027 restavano a 2026
+   e smentivano il selettore a due centimetri di distanza. Si riempiono da qui. "H2" sul
+   badge RF e' rimasto com'era: quella vista copre tutti e dodici i mesi, quindi la sigla
+   sembra vecchia gia' sul 2026, ma toglierla e' una decisione di contenuto, non un seguito
+   del cambio anno. */
+function badgeAnno(){
+  var a=document.getElementById("badgeAnnoIrec"); if(a)a.textContent=String(ANNO_DASH);
+  var b=document.getElementById("badgeAnnoRf");   if(b)b.textContent="H2 "+ANNO_DASH;
+}
 function qAnno(url){ return url + (url.indexOf("?")>=0 ? "&" : "?") + "anno=" + ANNO_DASH; }
 /* La tendina. Elenca dal primo anno con dati fino al prossimo, cosi' a dicembre si puo'
    gia' guardare l'anno che arriva senza aspettare il 1 gennaio. */
@@ -1426,6 +1448,7 @@ function qAnno(url){ return url + (url.indexOf("?")>=0 ? "&" : "?") + "anno=" + 
        sopra l'anno scelto sarebbe una didascalia falsa su un link che porta altrove. */
     var bl=document.getElementById("bookletLink");
     if(bl) bl.firstChild.textContent="KPI Booklet "+ANNO_DEFAULT_DASH+" ";
+    badgeAnno();
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", monta); else monta();
 })();
@@ -2056,7 +2079,7 @@ async function ensureRfComport(force){
   rfCompLoading=true; rfCompErr=""; renderRFComport();
   try{
     var sh=await findShopify(); if(!sh)throw new Error("Shopify non agganciato");
-    var q="FROM sales SHOW new_customers, returning_customers, customers, returning_customer_rate, orders, net_sales TIMESERIES month SINCE 2026-01-01 UNTIL 2026-12-31";
+    var q="FROM sales SHOW new_customers, returning_customers, customers, returning_customer_rate, orders, net_sales TIMESERIES month SINCE "+ANNO_DASH+"-01-01 UNTIL "+ANNO_DASH+"-12-31";
     var res=await window.claude.mcp.callTool(sh.server,sh.tool,{query:q},{cache:false});
     var rows=shopifyRows(res);
     if(rows&&rows.length){
@@ -2066,7 +2089,7 @@ async function ensureRfComport(force){
       RF_COMPORT={newC:nc,retC:rc,custTot:ct,retRate:rr,orders:od,net:ns}; rfCompLoaded=true;
     } else { rfCompErr="Shopify non ha restituito dati (mostro l'ultimo dato noto)."; }
     // coorte (dataset customers, GROUP BY mese primo ordine)
-    var qc="FROM customers SHOW new_customer_records, total_number_of_orders, total_amount_spent GROUP BY month SINCE 2026-01-01 UNTIL 2026-12-31 ORDER BY month ASC";
+    var qc="FROM customers SHOW new_customer_records, total_number_of_orders, total_amount_spent GROUP BY month SINCE "+ANNO_DASH+"-01-01 UNTIL "+ANNO_DASH+"-12-31 ORDER BY month ASC";
     var resc=await window.claude.mcp.callTool(sh.server,sh.tool,{query:qc},{cache:false});
     var rowsc=shopifyRows(resc);
     if(rowsc&&rowsc.length){
@@ -2101,8 +2124,8 @@ function renderRFComport(){
   var t=document.getElementById("rfCompTiles"); if(t){ var i=rfMonthSel, rr=C.retRate[i], nn=C.newC[i], rc=C.retC[i], opc=(C.custTot[i]?(C.orders[i]||0)/C.custTot[i]:null);
     function tile(lab,val,sub){return '<div class="tile"><div class="lab">'+lab+'</div><div class="val tnum">'+val+'</div><div class="sub">'+sub+'</div></div>';}
     t.innerHTML=tile("% di ritorno &middot; "+MESI[i],(rr==null?"&mdash;":(rr*100).toLocaleString("it-IT",{maximumFractionDigits:1})+"%"),"clienti gi&agrave; acquisiti")
-      +tile("Nuovi clienti",(nn==null?"&mdash;":nf(nn)),MESI[i]+" 2026")
-      +tile("Clienti di ritorno",(rc==null?"&mdash;":nf(rc)),MESI[i]+" 2026")
+      +tile("Nuovi clienti",(nn==null?"&mdash;":nf(nn)),MESI[i]+" "+ANNO_DASH)
+      +tile("Clienti di ritorno",(rc==null?"&mdash;":nf(rc)),MESI[i]+" "+ANNO_DASH)
       +tile("Ordini per cliente",(opc==null?"&mdash;":opc.toLocaleString("it-IT",{minimumFractionDigits:1,maximumFractionDigits:1})),"frequenza d'acquisto");
   }
   renderRFCohort();
@@ -3282,7 +3305,7 @@ function campExport(){
   for(var i=0;i<8;i++){ var r=[REAL.general[i].voce]; for(var m=0;m<12;m++){var v=data[i][m]; r.push(v==null?"":v);} rows.push(r); }
   var csv="\ufeff"+rows.map(function(r){return r.map(function(c){var s=String(c==null?"":c); return /[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(";");}).join("\r\n");
   var safe=CAMP_FIELDS.filter(function(f){return (campFilters[f.key]||[]).length;}).map(function(f){return campFilters[f.key].join("-");}).join("_").replace(/[^A-Za-z0-9]+/g,"_").slice(0,50)||"tutte";
-  var base="campagne-"+safe+"-2026";
+  var base="campagne-"+safe+"-"+ANNO_DASH;
   if(!(window.claude&&window.claude.downloads&&window.claude.downloads.save)){
     if(fallbackDL(csv,base+".csv",CSVMIME))rstatus("Funnel campagne esportato (CSV).","ok"); else rstatus("Download non riuscito.","err");
     return; }
@@ -3941,7 +3964,7 @@ async function ensureWonMonth(){
 function fillWonMonths(){
   var sel=document.getElementById("wonMonth"); if(!sel)return;
   var maxM=(typeof CUR_MONTH!=="undefined"&&CUR_MONTH>0)?CUR_MONTH:12, html="";
-  for(var i=1;i<=maxM;i++){ html+='<option value="'+i+'"'+(i===wonMonthSel?" selected":"")+'>'+RF_MONTHS[i-1]+" 2026"+(i===CUR_MONTH?" (in corso)":"")+"</option>"; }
+  for(var i=1;i<=maxM;i++){ html+='<option value="'+i+'"'+(i===wonMonthSel?" selected":"")+'>'+RF_MONTHS[i-1]+" "+ANNO_DASH+(i===CUR_MONTH?" (in corso)":"")+"</option>"; }
   sel.innerHTML=html;
 }
 function renderWon(){
@@ -3985,7 +4008,7 @@ function wonExport(){
   var rows=[["Nominativo","Email","Telefono","Operatore Sales","Stato","Importo EUR","Sorgente","Data chiusura"]];
   list.forEach(function(o){ rows.push([o.nome||"",o.email||"",o.tel||"",o.op||"",o.st||"",(o.amt||0).toFixed(2),o.src||"",_fd(o.date)]); });
   var csv="\ufeff"+rows.map(function(r){return r.map(function(c){var s=String(c==null?"":c); return /[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(";");}).join("\r\n");
-  var base="vinti-IREC-"+RF_MONTHS[m-1]+"-2026";
+  var base="vinti-IREC-"+RF_MONTHS[m-1]+"-"+ANNO_DASH;
   if(!(window.claude&&window.claude.downloads&&window.claude.downloads.save)){
     if(fallbackDL(csv,base+".csv",CSVMIME))rstatus("Vinti "+RF_MONTHS[m-1]+" scaricato (CSV).","ok"); else rstatus("Download non riuscito.","err");
     return; }
@@ -4412,7 +4435,7 @@ function rfExportOrders(){
   list.slice().sort(function(a,b){return (b.net||0)-(a.net||0);}).forEach(function(o){ rows.push([o.n,(o.nome||""),(o.email||""),_fd(o.dpag),(o.net||0).toFixed(2),o.st,o.sr]); if(o.st==="Pagato")totPag+=(o.net||0); else totAtt+=(o.net||0); });
   rows.push(["","","","","","",""]); rows.push(["TOTALE PAGATO (fatturato netto)","","","",totPag.toFixed(2),"",""]); rows.push(["TOTALE IN ATTESA (fuori fatturato)","","","",totAtt.toFixed(2),"",""]);
   var csv="\ufeff"+rows.map(function(r){return r.map(function(c){var s=String(c==null?"":c); return /[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(";");}).join("\r\n");
-  var base="dettaglio-ordini-RF-"+(RF_MONTHS[i]||i)+"-2026";
+  var base="dettaglio-ordini-RF-"+(RF_MONTHS[i]||i)+"-"+ANNO_DASH;
   if(!(window.claude&&window.claude.downloads&&window.claude.downloads.save)){
     rfStatus(fallbackDL(csv,base+".csv",CSVMIME)?("Dettaglio ordini "+(RF_MONTHS[i]||i)+" scaricato (CSV)."):"Download non riuscito.");
     return; }
@@ -4707,8 +4730,8 @@ async function ensureSito(){
     return d;
   }
   await Promise.all([
-    SITO_T?Promise.resolve():leggi("api/tally?year=2026").then(function(d){SITO_T=d;sitoErrT="";},function(e){sitoErrT=(e&&e.message)||String(e);}),
-    SITO_G?Promise.resolve():leggi("api/ga4?year=2026").then(function(d){SITO_G=d;sitoErrG="";},function(e){sitoErrG=(e&&e.message)||String(e);})
+    SITO_T?Promise.resolve():leggi("api/tally?year="+ANNO_DASH).then(function(d){SITO_T=d;sitoErrT="";},function(e){sitoErrT=(e&&e.message)||String(e);}),
+    SITO_G?Promise.resolve():leggi("api/ga4?year="+ANNO_DASH).then(function(d){SITO_G=d;sitoErrG="";},function(e){sitoErrG=(e&&e.message)||String(e);})
   ]);
   sitoLoad=false; renderSito();
 }
@@ -4994,7 +5017,7 @@ async function ensureCodici(){
   if(COD||codLoading)return renderCodici();
   codLoading=true; codErr=""; renderCodici();
   try{
-    var r=await fetch("api/codici?year=2026",{headers:{Accept:"application/json"}});
+    var r=await fetch("api/codici?year="+ANNO_DASH,{headers:{Accept:"application/json"}});
     var d=await r.json().catch(function(){return null;});
     if(!r.ok||!d)throw new Error("HTTP "+r.status);
     if(d.error)throw new Error(d.error);
@@ -5931,7 +5954,7 @@ function caricaCessione(){
   }
   if(!(CESSR||CESSR_INCORSO)){
     CESSR_INCORSO=true;
-    fetch("api/cessioni",{headers:{Accept:"application/json"}})
+    fetch(qAnno("api/cessioni"),{headers:{Accept:"application/json"}})
       .then(function(r){return r.json().catch(function(){return null;}).then(function(j){
         if(!r.ok||!j||j.error)throw new Error((j&&j.error)||("HTTP "+r.status)); return j;});})
       .then(function(j){CESSR=j; CESSR_ERR=""; CESSR_INCORSO=false;
@@ -6112,6 +6135,13 @@ function renderCessTrattative(){
     });
     hb+='</div>';
     var avvisi=[];
+    /* Righe escluse perche' non attribuibili all'anno. Vanno DETTE: prima dell'anno
+       scelto queste righe entravano nei totali ma non nei mesi, e la tabella non quadrava
+       con il funnel senza che nessuno sapesse perche'. Adesso i due numeri coincidono, ma
+       il prezzo e' che qualche riga resta fuori: se resta fuori in silenzio e' peggio di
+       prima, perche' sparisce anche l'importo. */
+    if(CESSR.senzaData)avvisi.push('<b>'+nf(CESSR.senzaData)+'</b> righe non hanno la <b>Data</b> compilata: non si possono attribuire a nessun mese n&eacute; a nessun anno, quindi restano fuori da questa tabella e dai totali qui sopra. Per farle rientrare basta scrivere la data nel resoconto.');
+    if(CESSR.fuoriAnno)avvisi.push('<b>'+nf(CESSR.fuoriAnno)+'</b> righe del resoconto hanno una data di un altro anno e non compaiono qui: stai guardando il <b>'+ANNO_DASH+'</b>.');
     if(CESSR.senzaProdotto)avvisi.push('<b>'+nf(CESSR.senzaProdotto)+'</b> righe su '+nf(righe.length)+' non hanno la colonna <b>prodotti acquistati con cessioni</b> compilata: finché resta vuota, l’imputazione a IREC o RF va fatta a mano qui sotto.');
     if(CESSR.discordi)avvisi.push('<b>'+nf(CESSR.discordi)+'</b> righe hanno un <b>ESITO</b> che non corrisponde allo <b>Stato attuale</b> (per esempio &ldquo;Rimandata 2027&rdquo; con esito persa). Vale l’esito; lo stato è rimasto indietro.');
     if(avvisi.length)hb+='<div style="border-left:3px solid var(--warn);background:var(--surface-2);border-radius:0 8px 8px 0;padding:9px 13px;margin:0 0 12px;font-size:12px;line-height:1.55;color:var(--muted)">'+avvisi.join("<br>")+'</div>';
@@ -6695,7 +6725,7 @@ function initControls(){
   // RF: selettore mese (H2) + tasto Aggiorna
   var rfm=document.getElementById("rfMonth");
   if(rfm){
-    rfm.innerHTML=RF_MONTHS.map(function(nm,idx){var mm=idx+1; return '<option value="'+idx+'"'+(idx===rfMonthSel?" selected":"")+'>'+nm+' 2026'+(mm===CUR_MONTH?" (in corso)":mm>CUR_MONTH?" (futuro)":"")+'</option>';}).join("");
+    rfm.innerHTML=RF_MONTHS.map(function(nm,idx){var mm=idx+1; return '<option value="'+idx+'"'+(idx===rfMonthSel?" selected":"")+'>'+nm+' '+ANNO_DASH+(mm===CUR_MONTH?" (in corso)":mm>CUR_MONTH?" (futuro)":"")+'</option>';}).join("");
     rfm.addEventListener("change",function(){rfMonthSel=+rfm.value;renderRFActive();});
   }
   var rfb=document.getElementById("rfRefreshBtn"); if(rfb)rfb.addEventListener("click",refreshRF);
