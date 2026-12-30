@@ -250,6 +250,12 @@
   .mm-item{font:inherit;font-size:13px;font-weight:620;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 13px;cursor:pointer;transition:background .12s,color .12s;text-decoration:none;display:inline-block}
   .mm-item:hover{color:var(--ink);background:var(--ground)}
   .mm-item.active{color:#fff;background:var(--accent);border-color:var(--accent)}
+  /* Il rimando alla tassonomia, in fondo alla dashboard che descrive. */
+  .taxfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:26px 2px 6px;padding-top:18px;border-top:1px solid var(--border)}
+  .taxfoot span{font-size:12.5px;color:var(--muted)}
+  .taxbtn{font:inherit;font-size:13px;font-weight:620;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:8px 14px;cursor:pointer;transition:background .15s,border-color .15s}
+  .taxbtn:hover{background:var(--ground);border-color:var(--accent)}
+  .taxback{margin:0 0 16px}
   .taxintro{font-size:13.5px;line-height:1.65;color:var(--muted);margin:0 0 4px}
   .taxul{margin:0;padding-left:20px;columns:2;column-gap:34px;font-size:13px;line-height:1.7;color:var(--ink)}
   .taxul li{break-inside:avoid;margin-bottom:2px}
@@ -305,31 +311,16 @@
     </div>
   </header>
 
+  <!-- Una voce per sezione, e porta dritta alla sua dashboard: prima ogni gruppo aveva
+       un'etichetta che non si poteva cliccare e un bottone "Dashboard" accanto, cinque
+       volte uguale. La tassonomia non sta piu' qui: e' una cosa che si consulta quando
+       serve, non una meta' del menu, e adesso sta in fondo alla dashboard che descrive. -->
   <nav class="mainmenu" aria-label="Sezioni">
-    <div class="mm-group mm-irec">
-      <span class="mm-title">IREC</span>
-      <button class="mm-item active" data-view="irec-dash">Dashboard</button>
-      <button class="mm-item" data-view="irec-tax">Tassonomia IREC</button>
-    </div>
-    <div class="mm-group mm-rf">
-      <span class="mm-title">RF</span>
-      <button class="mm-item" data-view="rf-dash">Dashboard</button>
-      <button class="mm-item" data-view="rf-tax">Tassonomia RF</button>
-    </div>
-    <div class="mm-group mm-incassi">
-      <span class="mm-title">Incassi</span>
-      <button class="mm-item" data-view="incassi-dash">Dashboard</button>
-      <button class="mm-item" data-view="incassi-tax">Tassonomia Incassi</button>
-    </div>
-    <div class="mm-group mm-cessione">
-      <span class="mm-title">Cessione</span>
-      <button class="mm-item" data-view="cessione-dash">Dashboard</button>
-      <button class="mm-item" data-view="cessione-tax">Tassonomia Cessione</button>
-    </div>
-    <div class="mm-group">
-      <span class="mm-title">Servizi</span>
-      <button class="mm-item" data-view="costi-dash">Costi servizi</button>
-    </div>
+    <div class="mm-group mm-irec"><button class="mm-item active" data-view="irec-dash">IREC</button></div>
+    <div class="mm-group mm-rf"><button class="mm-item" data-view="rf-dash">RF</button></div>
+    <div class="mm-group mm-incassi"><button class="mm-item" data-view="incassi-dash">Incassi</button></div>
+    <div class="mm-group mm-cessione"><button class="mm-item" data-view="cessione-dash">Cessione</button></div>
+    <div class="mm-group"><button class="mm-item" data-view="costi-dash">Costi servizi</button></div>
   </nav>
 
   <div id="refreshBar" style="display:none;height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin:0 0 10px"><div id="refreshBarFill" style="height:100%;width:0;background:var(--accent);transition:width .25s"></div></div>
@@ -754,10 +745,15 @@
       <div><b>ADV &mdash; budget dal forecast.</b> Spesa ADV a budget (Meta+Google) e Venduto FE dal forecast NORMAL; la spesa <b>real</b> resta manuale finch&eacute; non si aggancia Meta/Google (Supermetrics o export Sheet).</div>
     </div>
   </footer>
+    <div class="taxfoot">
+      <button class="taxbtn" data-view="irec-tax">Tassonomia IREC <span class="frec">&rarr;</span></button>
+      <span>come sono definiti e filtrati i numeri di questa pagina</span>
+    </div>
   </div><!-- /view-irec-dash -->
 
   <!-- ============ TASSONOMIA IREC ============ -->
   <div id="view-irec-tax" class="view" style="display:none">
+    <button class="taxbtn taxback" data-view="irec-dash"><span class="frec">&larr;</span> Torna alla dashboard IREC</button>
     <div class="card" style="margin-bottom:18px">
       <div class="card-h"><h2>Tassonomia IREC &middot; come sono filtrati i KPI</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
@@ -983,10 +979,15 @@
       La <b>% incidenza</b> ha per denominatore il fatturato di <b>tutti</b> gli ordini del negozio, ricariche wallet comprese: per questo <b>Gennaio sembra al 12%</b> invece che intorno al 50% come gli altri mesi &mdash; quel mese il negozio ha incassato 63.398&nbsp;&euro; perch&eacute; dentro ci sono le ricariche wallet, non perch&eacute; i codici abbiano contato meno. &middot;
       Fonte <b>ShopifyQL</b>, non la lista ordini: ShopifyQL legge tutto lo storico del negozio, quindi qui il limite dei <b>60 giorni</b> che tocca il wallet non c&rsquo;&egrave;.</p>
     </section>
+    <div class="taxfoot">
+      <button class="taxbtn" data-view="rf-tax">Tassonomia RF <span class="frec">&rarr;</span></button>
+      <span>come sono definiti e filtrati i numeri di questa pagina</span>
+    </div>
   </div>
 
   <!-- ============ TASSONOMIA RF ============ -->
   <div id="view-rf-tax" class="view" style="display:none">
+    <button class="taxbtn taxback" data-view="rf-dash"><span class="frec">&larr;</span> Torna alla dashboard RF</button>
     <div class="card" style="margin-bottom:18px">
       <div class="card-h"><h2>Tassonomia RF &middot; come sono calcolate le voci del Venduto</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
@@ -1119,10 +1120,15 @@ WHERE CloseDate &gt;= [data inizio] AND CloseDate &lt;= [data fine]
       </p>
     </div>
     </div>
+    <div class="taxfoot">
+      <button class="taxbtn" data-view="incassi-tax">Tassonomia Incassi <span class="frec">&rarr;</span></button>
+      <span>come sono definiti e filtrati i numeri di questa pagina</span>
+    </div>
   </div>
 
   <!-- ============ TASSONOMIA INCASSI ============ -->
   <div id="view-incassi-tax" class="view" style="display:none">
+    <button class="taxbtn taxback" data-view="incassi-dash"><span class="frec">&larr;</span> Torna alla dashboard Incassi</button>
     <div class="card" style="margin-bottom:18px">
       <div class="card-h"><h2>Tassonomia Incassi &middot; come sono filtrate le voci</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
@@ -1254,8 +1260,13 @@ GROUP BY LeadSource ORDER BY COUNT(Id) DESC LIMIT 50</pre>
 
       <p class="hint" style="color:var(--muted);font-size:12px;margin:22px 2px 0;max-width:980px;line-height:1.65">Come si leggono <b>MQL</b>, <b>SQL</b> e <b>ROAS</b> di questo prodotto, e perch&eacute; <b>Da LEAD</b> e <b>Da IREC</b> non valgono uguale, sta nella <b>Tassonomia Cessione</b>, nel menu qui sopra.</p>
     </div>
+    <div class="taxfoot">
+      <button class="taxbtn" data-view="cessione-tax">Tassonomia Cessione <span class="frec">&rarr;</span></button>
+      <span>come sono definiti e filtrati i numeri di questa pagina</span>
+    </div>
   </div>
   <div id="view-cessione-tax" class="view" style="display:none">
+    <button class="taxbtn taxback" data-view="cessione-dash"><span class="frec">&larr;</span> Torna alla dashboard Cessione</button>
     <div class="card" style="margin-bottom:18px">
       <div class="card-h"><h2>Tassonomia Cessione &middot; come sono filtrate le voci</h2></div>
       <div class="card-b" style="padding:16px 18px 6px">
@@ -6761,7 +6772,10 @@ function showView(v){
   if(views.indexOf(v)<0)v="irec-dash";
   currentView=v;
   views.forEach(function(id){var el=document.getElementById("view-"+id); if(el)el.style.display=(id===v)?"":"none";});
-  document.querySelectorAll(".mm-item").forEach(function(b){b.classList.toggle("active", b.getAttribute("data-view")===v);});
+  /* Le tassonomie non sono piu' voci di menu, ma restano dentro la loro sezione: senza
+     questo, aprendone una non si accende niente in alto e si perde il segno di dove si e'. */
+  var sezione = v.replace("-tax","-dash");
+  document.querySelectorAll(".mm-item").forEach(function(b){b.classList.toggle("active", b.getAttribute("data-view")===sezione);});
   var isDash=(v==="irec-dash"), onDash=(v==="irec-dash"||v==="rf-dash");
   var rb=document.getElementById("refreshBtn"); if(rb)rb.style.display=(v==="irec-dash")?"":"none";   // Aggiorna IREC solo sulla dashboard IREC
   var rbRF=document.getElementById("refreshBtnRF"); if(rbRF)rbRF.style.display=(v==="rf-dash")?"":"none";   // Aggiorna RF solo sulla dashboard RF
@@ -6973,6 +6987,11 @@ function initControls(){
   document.querySelectorAll(".mm-item").forEach(function(b){
     if(!b.getAttribute("data-view"))return; // gli anchor esterni (es. ADV Analytics) aprono il link, non cambiano vista
     b.addEventListener("click",function(){showView(b.getAttribute("data-view"));});
+  });
+  /* I rimandi alla tassonomia e il ritorno indietro: stessa funzione del menu, classe
+     diversa perche' non devono prendersi lo stato "attivo" delle voci di sezione. */
+  document.querySelectorAll(".taxbtn").forEach(function(b){
+    b.addEventListener("click",function(){showView(b.getAttribute("data-view")); window.scrollTo(0,0);});
   });
   // RF: selettore mese (H2) + tasto Aggiorna
   var rfm=document.getElementById("rfMonth");
